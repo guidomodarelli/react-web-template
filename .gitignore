@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.wrangler/
+.output/
+.tanstack/
+.env*
+!.env.example
+.dev.vars*
+worker-configuration.d.ts

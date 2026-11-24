@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --color-card: #fff;
+  --color-card-foreground: #222831;
+  --color-muted-foreground: #4d596a;
+  --color-destructive: #a12b2b;
+  --color-info: #25476b;
+  --color-success: #28603f;
+  --color-warning: #84510d;
+  --color-invert: #222831;
+  --color-invert-foreground: #fff;
+}
+
+body {
+  color: #19232c;
+  background: #f3f4ee;
+  min-height: 100vh;
+  font-family: system-ui, sans-serif;
+}

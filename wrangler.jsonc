@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "react-web-template",
+  "main": "@tanstack/react-start/server-entry",
+  "compatibility_date": "2026-11-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "r2_buckets": [
+    { "binding": "UPLOADS", "bucket_name": "replace-with-your-bucket" },
+  ],
+}
