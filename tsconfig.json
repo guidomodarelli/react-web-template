@@ -9,7 +9,9 @@
     "skipLibCheck": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["vite/client", "node"],
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"]
+    }
   },
-  "include": ["src", "*.ts", "worker-configuration.d.ts"]
+  "include": ["src", "*.ts", "worker-configuration.d.ts", "scripts"]
 }

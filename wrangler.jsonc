@@ -5,6 +5,29 @@
   "compatibility_date": "2026-11-23",
   "compatibility_flags": ["nodejs_compat"],
   "r2_buckets": [
-    { "binding": "UPLOADS", "bucket_name": "replace-with-your-bucket" },
+    {
+      "binding": "UPLOADS",
+      "bucket_name": "replace-with-your-bucket",
+    },
   ],
+  "env": {
+    "staging": {
+      "name": "react-web-template-staging",
+      "r2_buckets": [
+        {
+          "binding": "UPLOADS",
+          "bucket_name": "replace-with-your-staging-bucket",
+        },
+      ],
+    },
+    "production": {
+      "name": "react-web-template-production",
+      "r2_buckets": [
+        {
+          "binding": "UPLOADS",
+          "bucket_name": "replace-with-your-production-bucket",
+        },
+      ],
+    },
+  },
 }

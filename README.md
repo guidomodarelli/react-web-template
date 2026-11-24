@@ -11,9 +11,27 @@ Starter reutilizable con TanStack Start, Cloudflare Workers, R2, Files SDK y ReU
 
 El demo de archivos solo se habilita en desarrollo. Para exponer un flujo de archivos en producción, integrá el módulo de almacenamiento con la autenticación y los permisos de tu aplicación. El binding R2 opera sin claves S3. Para subir directamente desde el navegador con URLs firmadas, consultá el [modo híbrido de Files SDK](https://files-sdk.dev/docs/adapters/r2).
 
+## Entorno local con Portless
+
+Con Node.js 24 o posterior, ejecutá `bun run dev:local` y abrí la URL que imprima Portless. El nombre sale de `package.json`. Cambialo al generar el proyecto para distinguir tus apps locales. `bun dev` arranca Vite directamente y es la opción para probar el callback local de Google en un puerto fijo. [Configuración de Portless](https://portless.sh/configuration)
+
 ## Cloudflare
 
-Ejecutá `bunx wrangler login` y `bunx wrangler r2 bucket create <nombre>`. Configurá el nombre del Worker y el bucket en `wrangler.jsonc`. Ejecutá `bun run cf:types` tras cambiar bindings y `bun run deploy` para compilar y publicar. El build y CI pueden ejecutarse sin iniciar sesión en Cloudflare.
+El entorno principal apunta al R2 simulado en desarrollo. En `wrangler.jsonc`, reemplazá los nombres de ejemplo de cada Worker y configurá un bucket distinto para `env.staging` y `env.production`. El binding `UPLOADS` se declara en cada entorno. Ejecutá `bunx wrangler login` y `bunx wrangler r2 bucket create <nombre>` para crear los buckets de tu proyecto.
+
+Copiá `.env.staging.example` a `.env.cloudflare-staging` y `.env.production.example` a `.env.cloudflare-production`. Pasá explícitamente el archivo al comando para usar el mismo entorno en la validación y en el build de Vite:
+
+```sh
+bun --env-file=.env.cloudflare-staging run setup:check
+bun --env-file=.env.cloudflare-staging run deploy
+bun --env-file=.env.cloudflare-production run deploy
+```
+
+`setup:check` valida la configuración local y regenera los tipos con Wrangler. `deploy` ejecuta esa validación antes del build. El comando no comprueba la existencia de buckets remotos. El build y CI funcionan sin iniciar sesión en Cloudflare. [Entornos del plugin de Cloudflare](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/)
+
+## Arquitectura, datos y cuentas
+
+Usá la [guía de arquitectura hexagonal y aislamiento](docs/architecture.md) para decidir cómo separar datos por empresa o por usuario y cómo persistirlos con Drizzle y Neon. Si el proyecto tiene cuentas, aplicá la [receta de Better Auth con Google](docs/better-auth.md), que incluye la configuración de Google Cloud y el registro local de usuarios de prueba.
 
 ## ReUI y bloques Pro
 
