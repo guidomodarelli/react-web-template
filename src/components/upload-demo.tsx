@@ -38,7 +38,7 @@ export function UploadDemo() {
       <h1 className="mb-6 text-4xl font-semibold tracking-tight sm:text-6xl">
         Archivos en R2
       </h1>
-      {import.meta.env.DEV ? (
+      {__LOCAL_DEV_SERVER__ ? (
         <form
           onSubmit={upload}
           className="grid gap-4 border-t border-slate-300 pt-6"

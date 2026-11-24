@@ -25,7 +25,7 @@ bun add --exact better-auth @better-auth/drizzle-adapter drizzle-orm @neondataba
 bun add --exact -d drizzle-kit
 ```
 
-Guardá `DATABASE_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` como variables del servidor. En desarrollo, copiá `.dev.vars.auth.example` a `.dev.vars` y completá los valores. En Workers, usá secretos de Wrangler para las credenciales y `vars` para `BETTER_AUTH_URL`. Fijá el origen en la configuración y usá un secreto de Better Auth independiente para cada entorno.
+Guardá `DATABASE_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` como variables del servidor. En desarrollo, copiá `.dev.vars.auth.example` a `.dev.vars` y completá los valores. En Workers, usá secretos de Wrangler para las credenciales y `vars` para `BETTER_AUTH_URL` y `APP_ENV` (staging o production). Fijá el origen en la configuración y usá un secreto de Better Auth independiente para cada entorno.
 
 En el adaptador de persistencia, construí la instancia Drizzle con el esquema de identidad y las tablas de la aplicación. Esta configuración muestra la composición de Better Auth. Validá `config` desde el entorno de Workers en el punto de entrada del servidor.
 
@@ -34,16 +34,25 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter"
 import { betterAuth } from "better-auth"
 import { organization } from "better-auth/plugins"
 
-export function createAuth(db: Parameters<typeof drizzleAdapter>[0], config: {
-  baseURL: string
-  secret: string
-  google?: { clientId: string; clientSecret: string }
-  tenantMode: "organization" | "personal"
-  localCredentialsEnabled?: string
-}) {
-  const localCredentials = import.meta.env.DEV && config.localCredentialsEnabled === "true"
+export function createAuth(
+  db: Parameters<typeof drizzleAdapter>[0],
+  config: {
+    baseURL: string
+    secret: string
+    google?: { clientId: string; clientSecret: string }
+    tenantMode: "organization" | "personal"
+    environment: "local" | "staging" | "production"
+    localCredentialsEnabled?: string
+  },
+) {
+  const localCredentials =
+    __LOCAL_DEV_SERVER__ &&
+    config.environment === "local" &&
+    config.localCredentialsEnabled === "true"
   if (!config.google && !localCredentials) {
-    throw new Error("Google OAuth credentials are required for this environment")
+    throw new Error(
+      "Google OAuth credentials are required for this environment",
+    )
   }
 
   return betterAuth({
@@ -51,7 +60,7 @@ export function createAuth(db: Parameters<typeof drizzleAdapter>[0], config: {
     secret: config.secret,
     database: drizzleAdapter(db, { provider: "pg" }),
     socialProviders: config.google ? { google: config.google } : {},
-    emailAndPassword: { enabled: localCredentials }
+    emailAndPassword: { enabled: localCredentials },
     plugins: config.tenantMode === "organization" ? [organization()] : [],
   })
 }
@@ -65,7 +74,7 @@ Montá `auth.handler(request)` para `GET` y `POST` en `/api/auth/$` con la ruta 
 
 ## 3. Crear usuarios de prueba localmente
 
-Usá una rama de Neon de desarrollo y configurá `LOCAL_CREDENTIALS_ENABLED=true` en `.dev.vars`. Pasá ese valor a `localCredentialsEnabled` y mantené la condición `import.meta.env.DEV` en el servidor. Con Portless, usá en `BETTER_AUTH_URL` el origen que imprime `bun run dev:local`.
+Usá una rama de Neon de desarrollo y configurá `LOCAL_CREDENTIALS_ENABLED=true` en `.dev.vars`. Pasá ese valor a `localCredentialsEnabled` y `APP_ENV` a `environment`. Mantené las dos condiciones del servidor, `__LOCAL_DEV_SERVER__` y `environment === "local"`. Con Portless, usá en `BETTER_AUTH_URL` el origen que imprime `bun run dev:local`.
 
 Mostrá un formulario de prueba únicamente en ese modo. Creá usuarios con `authClient.signUp.email({ name, email, password })` e iniciá sesión con `authClient.signIn.email({ email, password })`. Usá cuentas y contraseñas ficticias en pruebas y fixtures. En staging y producción, el build desactiva tanto el alta como el inicio de sesión por contraseña aunque aparezca la variable local. Para probar solo email y contraseña, dejá vacías las credenciales OAuth de desarrollo y omití `config.google` al componer el adaptador. El proveedor Google es obligatorio en despliegues con cuentas.
 

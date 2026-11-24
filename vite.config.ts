@@ -5,7 +5,10 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite"
 import react, { reactCompilerPreset } from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 
-export default defineConfig({
+export default defineConfig(({ command, isPreview }) => ({
+  define: {
+    __LOCAL_DEV_SERVER__: JSON.stringify(command === "serve" && !isPreview),
+  },
   plugins: [
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tailwind(),
@@ -13,4 +16,4 @@ export default defineConfig({
     react(),
     babel({ presets: [reactCompilerPreset()] }),
   ],
-})
+}))

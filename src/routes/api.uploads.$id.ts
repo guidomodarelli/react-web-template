@@ -6,7 +6,7 @@ export const Route = createFileRoute("/api/uploads/$id")({
   server: {
     handlers: {
       GET: async ({ params, request }) => {
-        if (!import.meta.env.DEV) return new Response(null, { status: 404 })
+        if (!__LOCAL_DEV_SERVER__) return new Response(null, { status: 404 })
         const id = fileKeySchema.safeParse(params.id)
         if (!id.success) return new Response(null, { status: 404 })
         const storage = getStorage()

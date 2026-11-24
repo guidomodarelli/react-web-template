@@ -7,6 +7,4 @@ dist/
 !.env.example
 .dev.vars*
 worker-configuration.d.ts
-!.env.staging.example
-!.env.production.example
 !.dev.vars.auth.example

@@ -19,12 +19,11 @@ Con Node.js 24 o posterior, ejecutá `bun run dev:local` y abrí la URL que impr
 
 El entorno principal apunta al R2 simulado en desarrollo. En `wrangler.jsonc`, reemplazá los nombres de ejemplo de cada Worker y configurá un bucket distinto para `env.staging` y `env.production`. El binding `UPLOADS` se declara en cada entorno. Ejecutá `bunx wrangler login` y `bunx wrangler r2 bucket create <nombre>` para crear los buckets de tu proyecto.
 
-Copiá `.env.staging.example` a `.env.cloudflare-staging` y `.env.production.example` a `.env.cloudflare-production`. Pasá explícitamente el archivo al comando para usar el mismo entorno en la validación y en el build de Vite:
+Elegí el destino con el comando correspondiente. Cada comando fija el entorno para la validación y para el build.
 
 ```sh
-bun --env-file=.env.cloudflare-staging run setup:check
-bun --env-file=.env.cloudflare-staging run deploy
-bun --env-file=.env.cloudflare-production run deploy
+bun run deploy:staging
+bun run deploy:production
 ```
 
 `setup:check` valida la configuración local y regenera los tipos con Wrangler. `deploy` ejecuta esa validación antes del build. El comando no comprueba la existencia de buckets remotos. El build y CI funcionan sin iniciar sesión en Cloudflare. [Entornos del plugin de Cloudflare](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/)

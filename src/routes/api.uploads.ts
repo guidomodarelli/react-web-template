@@ -9,7 +9,7 @@ export const Route = createFileRoute("/api/uploads")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (!import.meta.env.DEV) return new Response(null, { status: 404 })
+        if (!__LOCAL_DEV_SERVER__) return new Response(null, { status: 404 })
         const length = Number(request.headers.get("content-length"))
         if (!Number.isSafeInteger(length) || length <= 0)
           return new Response(null, { status: 411 })
