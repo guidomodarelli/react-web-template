@@ -1,5 +1,14 @@
 # Instrucciones del proyecto
 
+## Orquestación de agentes
+
+- El agente principal orquesta los cambios. Antes de editar o reasignar trabajo, identificá el resultado verificable de cada cambio y mantené en la conversación un mapa de cambio → subagente → estado. Consultá los agentes activos al recibir un pedido nuevo o retomar una sesión.
+- Para cada cambio independiente, creá un subagente nuevo. Dale el objetivo, los archivos o módulos que puede editar, las dependencias y las pruebas que debe ejecutar. El agente asignado lleva también los tests, la documentación y las correcciones que correspondan a ese cambio.
+- Si el pedido amplía, corrige o desbloquea un cambio ya asignado, enviáselo al mismo subagente mediante su identificador. Si quedó inactivo, retomá su sesión cuando la herramienta lo permita. Si el agente ya no se puede recuperar, asigná un reemplazo y pasale el trabajo realizado y lo que falta.
+- Paralelizá cambios que pueden avanzar por separado. Si comparten archivos o un contrato que todavía está cambiando, ordená las entregas o asigná un único responsable de esas ediciones. Los subagentes informan al orquestador si detectan otro cambio para que decida la asignación.
+- Usá las herramientas nativas disponibles para crear, enviar instrucciones, retomar y esperar a los subagentes. Si alcanzás el límite de concurrencia, encolá los cambios. Si la sesión carece de delegación, informalo y ejecutá los cambios secuencialmente.
+- El orquestador revisa los diffs, integra los resultados, verifica el conjunto y comunica el estado final. Los subagentes reportan sus archivos cambiados, pruebas y bloqueos al orquestador.
+
 ## Skills
 
 - Consultá [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) antes de implementar HTML, CSS o APIs del navegador.
