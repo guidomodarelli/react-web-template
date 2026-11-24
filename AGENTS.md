@@ -21,3 +21,4 @@
 - Ejecutá `bun check`, `bun lint --type-aware`, `bun fmt --check`, `bun run test` y `bun run build`. Para aplicar formato usá `bun format`.
 - Usá Vitest 5 y Testing Library para los flujos de aplicación. Reservá `bun test` para suites separadas que prueben el runtime de Bun.
 - Usá `@golfo/rp` cuando el proyecto requiera releases versionados.
+- Landmines se ejecuta en las suites con `bun lint` para detectar aserciones condicionales, esperas fijas y mecanismos que ocultan pruebas inestables.
