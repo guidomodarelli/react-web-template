@@ -26,7 +26,7 @@ bun run deploy:staging
 bun run deploy:production
 ```
 
-`setup:check` valida la configuración local y regenera los tipos con Wrangler. `deploy` ejecuta esa validación antes del build. El comando no comprueba la existencia de buckets remotos. El build y CI funcionan sin iniciar sesión en Cloudflare. [Entornos del plugin de Cloudflare](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/)
+`setup:check` valida la configuración local y regenera los tipos con Wrangler. `deploy` ejecuta esa validación antes del build. Agregá `--dry-run` a cualquiera de los comandos de despliegue para compilar y verificar el paquete sin publicarlo. La verificación local no comprueba la existencia de buckets remotos. El build y CI funcionan sin iniciar sesión en Cloudflare. [Entornos del plugin de Cloudflare](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/)
 
 ## Arquitectura, datos y cuentas
 

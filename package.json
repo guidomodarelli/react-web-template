@@ -6,15 +6,15 @@
     "dev": "vite dev",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "bun run setup:check && NODE_ENV=production vite build && wrangler deploy",
+    "deploy": "bun scripts/deploy-cloudflare.ts",
     "format": "bun fmt",
     "test": "vitest run",
     "cf:types": "wrangler types",
     "shadcn": "shadcn",
     "setup:check": "bun scripts/check-cloudflare.ts",
     "dev:local": "portless run vite dev",
-    "deploy:staging": "CLOUDFLARE_ENV=staging bun run deploy",
-    "deploy:production": "CLOUDFLARE_ENV=production bun run deploy"
+    "deploy:staging": "bun run deploy staging",
+    "deploy:production": "bun run deploy production"
   },
   "devDependencies": {
     "@babel/core": "8.1.3",
