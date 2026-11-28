@@ -13,6 +13,11 @@ const run = promisify(execFile)
 const checks = [
   { label: "Comprobar tipos", command: "bun", args: ["check"] },
   { label: "Revisar lint", command: "bun", args: ["lint", "--type-aware"] },
+  {
+    label: "Verificar los hallazgos de revisión promovidos",
+    command: "bun",
+    args: ["run", "check:review-findings"],
+  },
   { label: "Ejecutar tests", command: "bun", args: ["run", "test"] },
 ]
 

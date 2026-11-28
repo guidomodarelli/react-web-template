@@ -15,11 +15,37 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - run: npm install --global "bun@$(cat .bun-version)"
+      # La versión de .bun-version es un canary sin release en GitHub: se descarga su binario publicado, con la
+      # suma SHA-512 fijada, sin pasar por npm. Al cambiar .bun-version, actualizá la URL y la suma.
+      - name: Preparar Bun con el linter
+        env:
+          BUN_VERSION: 1.4.5-canary.20261123.1
+          BUN_TARBALL: https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.4.5-canary.20261123.1.tgz
+          BUN_SHA512: 3tF+BRHwn3XsbB8vptnHICr0/mA3iav00/sch1OhT609c0p3XYIUNT8JMxE+PdCAQX5iXzXtKyjjp+DJz7dSsg==
+        run: |
+          set -euo pipefail
+          if [ "$(cat .bun-version)" != "$BUN_VERSION" ]; then
+            echo "::error::ERROR: .bun-version no coincide con BUN_VERSION del workflow. POR QUÉ: la suma fijada es de otra versión. CÓMO: actualizá BUN_VERSION, BUN_TARBALL y BUN_SHA512 en .github/workflows/ci.yml."
+            exit 1
+          fi
+          curl --fail --silent --show-error --location --retry 3 "$BUN_TARBALL" --output "$RUNNER_TEMP/bun.tgz"
+          actual="$(openssl dgst -sha512 -binary "$RUNNER_TEMP/bun.tgz" | base64 -w0)"
+          if [ "$actual" != "$BUN_SHA512" ]; then
+            echo "::error::ERROR: la suma SHA-512 de $BUN_TARBALL no coincide. POR QUÉ: el binario podría no ser el publicado. CÓMO: revisá la URL y la suma del registro antes de cambiarlas."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/bun"
+          tar -xzf "$RUNNER_TEMP/bun.tgz" -C "$RUNNER_TEMP/bun"
+          chmod +x "$RUNNER_TEMP/bun/package/bin/bun"
+          echo "$RUNNER_TEMP/bun/package/bin" >> "$GITHUB_PATH"
+      - run: bun --version && bun lint --help > /dev/null
       - run: bun install --frozen-lockfile
       - run: bun run cf:types
       - run: bun check
       - run: bun lint --type-aware
+      - run: bun run check:review-findings
+        env:
+          NO_COLOR: "1"
       - run: bun fmt --check
       - run: bun run test
       - run: bun run build

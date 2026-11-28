@@ -1,0 +1,184 @@
+{
+  "description": "Registro de tipos de error encontrados en revisiones (Codex, Claude, personas o agentes) y de la verificación automatizada que los detecta. El procedimiento está en «Promoción de hallazgos de revisión» de AGENTS.md; bun run check:review-findings valida cada entrada. Las tres primeras vienen con la plantilla; los proyectos suman las suyas con el enlace a cada comentario de revisión.",
+  "findings": [
+    {
+      "id": "test-body-logic",
+      "errorType": "Bucles o condiciones dentro del cuerpo de una prueba: un caso que falla oculta los siguientes.",
+      "occurrences": [],
+      "promotedAt": "2026-11-28T16:13:50Z",
+      "verifications": [
+        {
+          "kind": "lint",
+          "rule": "review-findings/test-body-logic"
+        }
+      ]
+    },
+    {
+      "id": "date-parse-without-temporal",
+      "errorType": "Lógica de fechas con Date.parse en vez de Temporal o de texto ISO.",
+      "occurrences": [],
+      "promotedAt": "2026-11-28T16:13:50Z",
+      "verifications": [
+        {
+          "kind": "lint",
+          "rule": "review-findings/date-parse-without-temporal"
+        }
+      ]
+    },
+    {
+      "id": "boolean-mode-parameter",
+      "errorType": "Parámetro booleano que cambia el comportamiento de una función.",
+      "occurrences": [],
+      "promotedAt": "2026-11-28T16:13:50Z",
+      "verifications": [
+        {
+          "kind": "lint",
+          "rule": "review-findings/boolean-mode-parameter"
+        }
+      ]
+    },
+    {
+      "id": "unparsed-sample-accepted",
+      "errorType": "Un control toma un error de parseo como ausencia del error que busca y da por buena una entrada que no se pudo leer.",
+      "occurrences": [
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4727847555",
+          "at": "2026-11-28T16:16:25Z"
+        }
+      ],
+      "promotedAt": "2026-11-28T16:59:00Z",
+      "verifications": [
+        {
+          "kind": "test",
+          "file": "scripts/review-findings.test.ts",
+          "title": "rechaza una muestra que no se puede leer en vez de tomarla como corregida"
+        }
+      ]
+    },
+    {
+      "id": "schema-rejects-documented-value",
+      "errorType": "Un esquema de validación rechaza un valor que la regla o la documentación del mismo cambio permiten.",
+      "occurrences": [],
+      "promotedAt": "2026-11-28T16:59:00Z",
+      "verifications": [
+        {
+          "kind": "test",
+          "file": "scripts/review-findings.test.ts",
+          "title": "acepta `own review` como origen de una ocurrencia y rechaza otro texto que no sea un enlace"
+        }
+      ]
+    },
+    {
+      "id": "check-message-without-reason",
+      "errorType": "Un control informa qué falló y cómo corregirlo, pero no por qué importa.",
+      "occurrences": [
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4728025176",
+          "at": "2026-11-28T17:03:25Z"
+        }
+      ],
+      "promotedAt": "2026-11-28T18:11:28Z",
+      "verifications": [
+        {
+          "kind": "test",
+          "file": "scripts/review-findings.test.ts",
+          "title": "describe cada problema con qué falló, por qué importa y cómo corregirlo"
+        },
+        {
+          "kind": "test",
+          "file": "scripts/review-findings.test.ts",
+          "title": "informa con qué, por qué y cómo un linter que no arranca o no devuelve JSON"
+        }
+      ]
+    },
+    {
+      "id": "temporary-files-outside-data",
+      "errorType": "Un script o una prueba crea archivos temporales en el directorio temporal del sistema en vez de en .data/tmp.",
+      "occurrences": [],
+      "promotedAt": "2026-11-28T17:20:00Z",
+      "verifications": [
+        {
+          "kind": "lint",
+          "rule": "review-findings/temporary-files-outside-data"
+        },
+        {
+          "kind": "test",
+          "file": "scripts/review-findings.test.ts",
+          "title": "crea las muestras en .data/tmp del proyecto y las borra al terminar"
+        }
+      ]
+    },
+    {
+      "id": "test-call-forms-gap",
+      "errorType": "Una regla sobre pruebas reconoce solo algunas formas de declararlas y deja pasar modificadores encadenados o condicionales.",
+      "occurrences": [
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4728079484",
+          "at": "2026-11-28T17:20:16Z"
+        }
+      ],
+      "promotedAt": "2026-11-28T17:52:57Z",
+      "verifications": [
+        {
+          "kind": "script",
+          "file": "scripts/lint/harness-rules.js"
+        }
+      ]
+    },
+    {
+      "id": "layer-boundary-gap",
+      "errorType": "Un límite entre capas deja pasar una forma de depender de la capa prohibida: su raíz o un subpath, un paquete con subpath o scope, una ruta relativa desde un archivo anidado, otra extensión, export … from, import(), require() o import(\"…\").Tipo en una anotación.",
+      "occurrences": [
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4727847547",
+          "at": "2026-11-28T16:16:25Z"
+        },
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4728079478",
+          "at": "2026-11-28T17:20:16Z"
+        },
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4728223083",
+          "at": "2026-11-28T18:03:11Z"
+        },
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4728299508",
+          "at": "2026-11-28T18:27:14Z"
+        }
+      ],
+      "promotedAt": "2026-11-28T18:31:39Z",
+      "verifications": [
+        {
+          "kind": "script",
+          "file": "scripts/lint/layer-boundaries.js"
+        }
+      ]
+    },
+    {
+      "id": "json-output-hides-failure",
+      "errorType": "Una salida para máquinas (--json) informa una lista vacía y sale con 0 cuando la entrada falta o es inválida, en vez de fallar como la salida para personas.",
+      "occurrences": [
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4728299511",
+          "at": "2026-11-28T18:27:14Z"
+        }
+      ],
+      "promotedAt": "2026-11-28T18:31:39Z",
+      "verifications": [
+        {
+          "kind": "test",
+          "file": "scripts/review-findings.test.ts",
+          "title": "el reporte --json falla con qué, por qué y cómo ante un registro $case"
+        }
+      ]
+    }
+  ]
+}

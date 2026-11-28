@@ -59,17 +59,19 @@ Para **Better Interfaces**, consultá [aifroui.dev/skills](https://aifroui.dev/s
 
 ## Comandos
 
-| Comando                   | Uso                                   |
-| ------------------------- | ------------------------------------- |
-| `bun dev`                 | Servidor local en el runtime Workers  |
-| `bun run build`           | Build de cliente y servidor           |
-| `bun run preview`         | Previsualizar el build de producción  |
-| `bun check`               | Verificar tipos                       |
-| `bun lint --type-aware`   | Bun con el preset de @golfo/lint      |
-| `bun format`              | Aplicar formato con Bun               |
-| `bun fmt --check`         | Verificar formato                     |
-| `bun run test`            | Ejecutar Vitest                       |
-| `bun run data:clean`      | Limpiar datos descartables de `.data` |
-| `bun run db:branch:check` | Verificar ramas de prueba de Neon     |
+| Comando                          | Uso                                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------------------- |
+| `bun dev`                        | Servidor local en el runtime Workers                                                   |
+| `bun run build`                  | Build de cliente y servidor                                                            |
+| `bun run preview`                | Previsualizar el build de producción                                                   |
+| `bun check`                      | Verificar tipos                                                                        |
+| `bun lint --type-aware`          | Bun con el preset de @golfo/lint                                                       |
+| `bun run check:review-findings`  | Verificar los hallazgos de revisión promovidos ([registro](docs/review-findings.json)) |
+| `bun run report:review-findings` | Comparar la frecuencia de cada hallazgo antes y después de promoverlo                  |
+| `bun format`                     | Aplicar formato con Bun                                                                |
+| `bun fmt --check`                | Verificar formato                                                                      |
+| `bun run test`                   | Ejecutar Vitest                                                                        |
+| `bun run data:clean`             | Limpiar datos descartables de `.data`                                                  |
+| `bun run db:branch:check`        | Verificar ramas de prueba de Neon                                                      |
 
 Para proyectos con releases versionados, consultá [@golfo/rp](https://github.com/guidomodarelli/golfo-rp) y elegí la configuración de release según el despliegue del proyecto.

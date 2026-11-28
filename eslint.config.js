@@ -1,5 +1,6 @@
 import landmines from "@interfere/landmines"
 import { createEslintConfig } from "@golfo/lint/eslint"
+import { harnessLintConfig } from "./scripts/lint/harness-rules.js"
 
 export default [
   {
@@ -25,4 +26,6 @@ export default [
       "landmines/no-flake-masking": "error",
     },
   },
+  // Hallazgos de revisión promovidos y límites de la arquitectura: ver «Promoción de hallazgos de revisión» en AGENTS.md.
+  ...harnessLintConfig,
 ]
