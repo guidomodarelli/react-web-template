@@ -232,9 +232,16 @@ describe("registerDataOwner", () => {
       project,
     )
 
-    const whileOwned = await scanDataDirectory(project, { staleMs: 0 })
+    // The marker just written can carry an mtime slightly ahead of Date.now() on some filesystems.
+    const whileOwned = await scanDataDirectory(project, {
+      staleMs: 0,
+      nowMs: Date.now() + DAY_MS,
+    })
     releaseOwner()
-    const afterRelease = await scanDataDirectory(project, { staleMs: 0 })
+    const afterRelease = await scanDataDirectory(project, {
+      staleMs: 0,
+      nowMs: Date.now() + DAY_MS,
+    })
 
     const testEntry = (scan: typeof whileOwned) =>
       scan.entries.find((entry) => entry.path === ".data/test")
