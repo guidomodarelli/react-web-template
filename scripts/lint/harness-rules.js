@@ -12,7 +12,7 @@ const LOOP_OR_BRANCH =
   ":matches(IfStatement, SwitchStatement, ForStatement, ForOfStatement, ForInStatement, WhileStatement, DoWhileStatement, CallExpression[callee.property.name='forEach'])"
 /**
  * Nombre que encabeza la cadena de una llamada: `it` en `it(...)`, `it.only(...)`, `it.concurrent.each([...])(...)`
- * o `it.skipIf(condición)(...)`.
+ * o `it.skipIf(condición)(...)`. Una cadena con `describe` (`test.describe`, de Playwright) no es una prueba.
  * @param {any} callee
  */
 const calleeRoot = (callee) => {
@@ -20,9 +20,15 @@ const calleeRoot = (callee) => {
   while (
     current.type === "CallExpression" ||
     current.type === "MemberExpression"
-  )
-    current =
-      current.type === "CallExpression" ? current.callee : current.object
+  ) {
+    if (current.type === "CallExpression") current = current.callee
+    else if (
+      current.property.type === "Identifier" &&
+      current.property.name === "describe"
+    )
+      return undefined
+    else current = current.object
+  }
   return current.type === "Identifier" ? current.name : undefined
 }
 
