@@ -58,6 +58,29 @@ Códigos de salida
   130                         Cancelado; no se borró nada
 `
 
+/** Caracteres que ningún shell interpreta. La barra invertida no está: bash la toma como escape. */
+const SHELL_SAFE_ARGUMENT = /^[\w@%+=:,./-]+$/
+
+/** Cita un argumento con comillas simples, que respetan bash, zsh y PowerShell. Lo seguro queda igual. */
+function quoteShellArgument(value: string) {
+  if (SHELL_SAFE_ARGUMENT.test(value)) return value
+  return `'${value.replaceAll("'", "'\\''")}'`
+}
+
+/**
+ * Comando que borra lo que listó esta corrida. Conserva `--project` y un `--older-than` distinto del default, así
+ * seguir la sugerencia nunca borra en otro proyecto ni con otro umbral que el revisado.
+ */
+function buildRemovalCommand(options: CleanOptions) {
+  const parts = [COMMAND, "--"]
+  if (options.explicitProject)
+    parts.push("--project", quoteShellArgument(options.projectDirectory))
+  if (options.olderThanHours !== DEFAULT_STALE_HOURS)
+    parts.push("--older-than", String(options.olderThanHours))
+  parts.push("--yes")
+  return parts.join(" ")
+}
+
 interface CleanOptions {
   dryRun: boolean
   yes: boolean
@@ -65,6 +88,8 @@ interface CleanOptions {
   noInput: boolean
   olderThanHours: number
   projectDirectory: string
+  /** Si se pasó `--project`, para que los comandos sugeridos apunten al mismo proyecto. */
+  explicitProject: boolean
 }
 
 class UsageError extends Error {}
@@ -116,6 +141,7 @@ function parseOptions(argv: string[]): CleanOptions | "help" | "version" {
     noInput: values["no-input"] ?? false,
     olderThanHours,
     projectDirectory: resolve(values.project ?? process.cwd()),
+    explicitProject: values.project !== undefined,
   }
 }
 
@@ -261,7 +287,7 @@ function printJson(
         })),
         ...(options.yes || discardable.length === 0
           ? {}
-          : { command: COMMAND + " -- --yes" }),
+          : { command: buildRemovalCommand(options) }),
       },
       null,
       2,
@@ -273,6 +299,7 @@ function printOutcome(
   decision: Decision,
   plan: CleanupPlan,
   { removed, skipped, failures }: DataRemoval,
+  options: CleanOptions,
 ) {
   if (removed.length > 0)
     console.log(
@@ -293,7 +320,7 @@ function printOutcome(
   }
   if (decision === "declined") console.log("No se borró nada.")
   if (decision === "list" && plan.discardable.length > 0)
-    console.log(`Para borrarlo, corré ${COMMAND} -- --yes.`)
+    console.log(`Para borrarlo, corré ${buildRemovalCommand(options)}.`)
 }
 
 function reportUsageError(error: UsageError, argv: string[]) {
@@ -357,7 +384,7 @@ async function main(argv: string[]) {
         })
       : EMPTY_REMOVAL
   if (options.json) printJson(plan, options, removal)
-  else printOutcome(decision, plan, removal)
+  else printOutcome(decision, plan, removal, options)
   return removal.failures.length === 0 ? EXIT.ok : EXIT.failed
 }
 

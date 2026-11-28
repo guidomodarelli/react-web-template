@@ -65,8 +65,8 @@ async function setTreeTime(path: string, time: Date) {
   await utimes(path, time, time)
 }
 
-async function createProject(livePid = LIVE_PID) {
-  const project = await createEmptyProject("data-storage-")
+async function createProject(livePid = LIVE_PID, prefix = "data-storage-") {
+  const project = await createEmptyProject(prefix)
   const data = join(project, ".data")
   const old = new Date(Date.now() - 3 * DAY_MS)
   await writeTree(join(data, "dev"), {
@@ -408,7 +408,8 @@ const cliEnvironment = {
 
 describe("data:clean", () => {
   it("reports with --json without deleting, and --yes deletes discardable entries", async () => {
-    const project = await createProject(process.pid)
+    // The space forces quoting, so the suggested command reads the same on every platform.
+    const project = await createProject(process.pid, "data storage-")
 
     const preview = await run(
       "bun",
@@ -434,7 +435,7 @@ describe("data:clean", () => {
     expect(report).toMatchObject({
       ok: true,
       mode: "dry-run",
-      command: "bun run data:clean -- --yes",
+      command: `bun run data:clean -- --project '${project}' --older-than 48 --yes`,
     })
     expect(report.discardable.map((entry) => entry.path)).toEqual(
       expectedDiscardable,
@@ -448,16 +449,20 @@ describe("data:clean", () => {
   })
 
   it("lists in plain text without a terminal and deletes nothing", async () => {
-    const project = await createProject(process.pid)
+    const project = await createProject(process.pid, "data storage-")
+    const otherDirectory = await createEmptyProject("data-other-cwd-")
 
     const { stdout } = await run("bun", [cleanScript, "--project", project], {
+      cwd: otherDirectory,
       env: cliEnvironment,
     })
 
     expect(stdout).not.toMatch(/\u001b\[/)
     expect(stdout).toMatch(/Para borrar \(4,/)
     expect(stdout).toMatch(/\.data\/perf/)
-    expect(stdout).toMatch(/bun run data:clean -- --yes/)
+    expect(stdout).toContain(
+      `Para borrarlo, corré bun run data:clean -- --project '${project}' --yes.`,
+    )
     expect((await stat(join(project, ".data", "perf"))).isDirectory()).toBe(
       true,
     )
