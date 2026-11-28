@@ -7,6 +7,8 @@ export const REVIEW_FINDING_RULES: ReadonlyArray<{
   id: string
   files: string[]
   selectors: string[]
+  /** Condición extra sobre el nodo que marcó el selector. */
+  when?: (node: unknown) => boolean
   message: { what: string; why: string; fix: string }
   sample: { file: string; violating: string; compliant: string }
 }>

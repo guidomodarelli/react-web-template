@@ -7,10 +7,47 @@ export const REVIEW_FINDINGS_PLUGIN = "review-findings"
 
 const TEST_FILES = ["**/*.test.{ts,tsx}"]
 const SOURCE_FILES = ["src/**/*.{ts,tsx}", "scripts/**/*.ts"]
-const TEST_CALL =
-  "CallExpression:matches([callee.name=/^(it|test)$/], [callee.object.name=/^(it|test)$/][callee.property.name=/^(only|skip|fails|concurrent)$/], [callee.callee.object.name=/^(it|test)$/][callee.callee.property.name='each'])"
+const TEST_FUNCTIONS = new Set(["it", "test"])
 const LOOP_OR_BRANCH =
   ":matches(IfStatement, SwitchStatement, ForStatement, ForOfStatement, ForInStatement, WhileStatement, DoWhileStatement, CallExpression[callee.property.name='forEach'])"
+/**
+ * Nombre que encabeza la cadena de una llamada: `it` en `it(...)`, `it.only(...)`, `it.concurrent.each([...])(...)`
+ * o `it.skipIf(condición)(...)`.
+ * @param {any} callee
+ */
+const calleeRoot = (callee) => {
+  let current = callee
+  while (
+    current.type === "CallExpression" ||
+    current.type === "MemberExpression"
+  )
+    current =
+      current.type === "CallExpression" ? current.callee : current.object
+  return current.type === "Identifier" ? current.name : undefined
+}
+
+/**
+ * Si el nodo está dentro de la función de una prueba, con cualquier modificador encadenado o condicional de `it` o
+ * `test`. `describe` queda afuera: un bucle ahí que genera pruebas es la forma recomendada de parametrizarlas.
+ * @param {any} node
+ */
+const insideTestCallback = (node) => {
+  for (let current = node; current.parent; current = current.parent) {
+    const isFunction =
+      current.type === "ArrowFunctionExpression" ||
+      current.type === "FunctionExpression"
+    const call = current.parent
+    if (
+      isFunction &&
+      call.type === "CallExpression" &&
+      call.arguments.includes(current) &&
+      TEST_FUNCTIONS.has(calleeRoot(call.callee) ?? "")
+    )
+      return true
+  }
+  return false
+}
+
 const BOUNDARY_RULE = "typescript/no-restricted-imports"
 // bun lint reporta la regla con el nombre de typescript-eslint.
 const REPORTED_BOUNDARY_RULE = "@typescript-eslint/no-restricted-imports"
@@ -32,7 +69,8 @@ export const REVIEW_FINDING_RULES = [
   {
     id: "test-body-logic",
     files: TEST_FILES,
-    selectors: [`${TEST_CALL} ${LOOP_OR_BRANCH}`],
+    selectors: [LOOP_OR_BRANCH],
+    when: insideTestCallback,
     message: {
       what: "la prueba tiene un bucle o una condición dentro de su cuerpo.",
       why: "si falla un caso no corren los siguientes y cada ejecución puede comprobar algo distinto.",
@@ -119,7 +157,10 @@ const selectorRule = (definition) => ({
     Object.fromEntries(
       definition.selectors.map((selector) => [
         selector,
-        (node) => context.report({ node, messageId: "found" }),
+        (node) => {
+          if (!definition.when || definition.when(node))
+            context.report({ node, messageId: "found" })
+        },
       ]),
     ),
 })
@@ -194,11 +235,11 @@ const componentsPattern = {
 // Límites de docs/architecture.md, verificados desde el primer archivo de cada capa.
 const boundaryConfig = [
   {
-    files: ["src/domain/**/*.ts"],
+    files: ["src/domain/**/*.{ts,tsx}"],
     rules: { [BOUNDARY_RULE]: ["error", { patterns: [domainPattern] }] },
   },
   {
-    files: ["src/application/**/*.ts"],
+    files: ["src/application/**/*.{ts,tsx}"],
     rules: { [BOUNDARY_RULE]: ["error", { patterns: [applicationPattern] }] },
   },
   {
@@ -258,6 +299,51 @@ export const HARNESS_RULE_SAMPLES = [
     file: "src/domain/sample.ts",
     violating: 'import { database } from "../adapters"\nexport { database }\n',
     compliant: 'import { total } from "./invoice"\nexport { total }\n',
+  },
+  // Un módulo .tsx de una capa también es la capa (hallazgo `layer-boundary-extension-gap`).
+  {
+    id: "domain-imports-outer-layer-tsx",
+    rule: REPORTED_BOUNDARY_RULE,
+    file: "src/domain/sample.tsx",
+    violating:
+      'import { database } from "../adapters/outbound/database"\nexport { database }\n',
+    compliant: 'import { total } from "./invoice"\nexport { total }\n',
+  },
+  {
+    id: "application-imports-adapter-tsx",
+    rule: REPORTED_BOUNDARY_RULE,
+    file: "src/application/sample.tsx",
+    violating:
+      'import { drizzle } from "drizzle-orm/neon-http"\nexport { drizzle }\n',
+    compliant: 'import { total } from "../domain/invoice"\nexport { total }\n',
+  },
+  // Las pruebas con modificadores encadenados o condicionales también son pruebas (hallazgo `test-call-forms-gap`).
+  {
+    id: "test-body-logic-chained",
+    rule: `${REVIEW_FINDINGS_PLUGIN}/test-body-logic`,
+    file: "src/sample.test.ts",
+    violating:
+      'import { expect, it } from "vitest"\nit.concurrent.each([1])("suma %i", (value) => {\n  for (const item of [value]) expect(item).toBe(1)\n})\n',
+    compliant:
+      'import { expect, it } from "vitest"\nit.concurrent.each([1])("suma %i", (value) => {\n  expect(value).toBe(1)\n})\n',
+  },
+  {
+    id: "test-body-logic-conditional",
+    rule: `${REVIEW_FINDINGS_PLUGIN}/test-body-logic`,
+    file: "src/sample.test.ts",
+    violating:
+      'import { expect, it } from "vitest"\nit.skipIf(false)("suma", () => {\n  if (Number.isFinite(1)) expect(1).toBe(1)\n})\n',
+    compliant:
+      'import { expect, it } from "vitest"\nit.skipIf(false)("suma", () => {\n  expect(1).toBe(1)\n})\n',
+  },
+  {
+    id: "test-body-logic-describe-loop",
+    rule: `${REVIEW_FINDINGS_PLUGIN}/test-body-logic`,
+    file: "src/sample.test.ts",
+    violating:
+      'import { describe, expect, it } from "vitest"\ndescribe.each([1])("caso %i", (value) => {\n  it("suma", () => {\n    if (value) expect(value).toBe(1)\n  })\n})\n',
+    compliant:
+      'import { describe, expect, it } from "vitest"\ndescribe("casos", () => {\n  for (const value of [1]) it("suma", () => expect(value).toBe(1))\n})\n',
   },
 ]
 

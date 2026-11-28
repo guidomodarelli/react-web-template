@@ -122,6 +122,42 @@
           "title": "crea las muestras en .data/tmp del proyecto y las borra al terminar"
         }
       ]
+    },
+    {
+      "id": "layer-boundary-extension-gap",
+      "errorType": "Un límite o una regla limitada por extensión de archivo deja afuera otra extensión válida de la misma capa (por ejemplo, .tsx).",
+      "occurrences": [
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4728079478",
+          "at": "2026-11-28T17:20:16Z"
+        }
+      ],
+      "promotedAt": "2026-11-28T17:52:57Z",
+      "verifications": [
+        {
+          "kind": "script",
+          "file": "scripts/lint/harness-rules.js"
+        }
+      ]
+    },
+    {
+      "id": "test-call-forms-gap",
+      "errorType": "Una regla sobre pruebas reconoce solo algunas formas de declararlas y deja pasar modificadores encadenados o condicionales.",
+      "occurrences": [
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4728079484",
+          "at": "2026-11-28T17:20:16Z"
+        }
+      ],
+      "promotedAt": "2026-11-28T17:52:57Z",
+      "verifications": [
+        {
+          "kind": "script",
+          "file": "scripts/lint/harness-rules.js"
+        }
+      ]
     }
   ]
 }
