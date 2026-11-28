@@ -5,14 +5,19 @@
       "id": "test-body-logic",
       "errorType": "Bucles o condiciones dentro del cuerpo de una prueba: un caso que falla oculta los siguientes.",
       "occurrences": [],
+      "promotedAt": "2026-11-28T16:13:50Z",
       "verifications": [
-        { "kind": "lint", "rule": "review-findings/test-body-logic" }
+        {
+          "kind": "lint",
+          "rule": "review-findings/test-body-logic"
+        }
       ]
     },
     {
       "id": "date-parse-without-temporal",
       "errorType": "Lógica de fechas con Date.parse en vez de Temporal o de texto ISO.",
       "occurrences": [],
+      "promotedAt": "2026-11-28T16:13:50Z",
       "verifications": [
         {
           "kind": "lint",
@@ -24,8 +29,12 @@
       "id": "boolean-mode-parameter",
       "errorType": "Parámetro booleano que cambia el comportamiento de una función.",
       "occurrences": [],
+      "promotedAt": "2026-11-28T16:13:50Z",
       "verifications": [
-        { "kind": "lint", "rule": "review-findings/boolean-mode-parameter" }
+        {
+          "kind": "lint",
+          "rule": "review-findings/boolean-mode-parameter"
+        }
       ]
     }
   ]

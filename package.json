@@ -13,6 +13,7 @@
     "shadcn": "shadcn",
     "setup:check": "bun scripts/check-cloudflare.ts",
     "check:review-findings": "bun scripts/check-review-findings.ts",
+    "report:review-findings": "bun scripts/report-review-findings.ts",
     "dev:local": "portless run vite dev",
     "deploy:staging": "bun run deploy staging",
     "deploy:production": "bun run deploy production"

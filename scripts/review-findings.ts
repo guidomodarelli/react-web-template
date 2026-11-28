@@ -26,6 +26,12 @@ const verificationSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("script"), file: z.string().min(1) }),
 ])
 
+/**
+ * Instante UTC sin fracciones (`2026-11-28T16:03:06Z`). Con un único formato, comparar el texto ordena los instantes
+ * sin convertirlos.
+ */
+const instantSchema = z.iso.datetime({ precision: 0 })
+
 const registrySchema = z.object({
   description: z.string(),
   findings: z.array(
@@ -36,8 +42,10 @@ const registrySchema = z.object({
         z.object({
           reviewer: z.enum(["codex", "claude", "human", "agent"]),
           url: z.url(),
+          at: instantSchema,
         }),
       ),
+      promotedAt: instantSchema.optional(),
       verifications: z.array(verificationSchema),
       pending: z.string().min(1).optional(),
     }),
@@ -53,7 +61,7 @@ export interface RegistryProblem {
 
 /** Formatea un problema como lo leen las personas y los agentes: qué pasa y cómo se corrige. */
 export function describeProblem({ findingId, what, fix }: RegistryProblem) {
-  return `[${findingId}] QUÉ: ${what} CÓMO: ${fix}`
+  return `ERROR: [${findingId}] ${what} CÓMO: ${fix}`
 }
 
 type Finding = z.infer<typeof registrySchema>["findings"][number]
@@ -65,7 +73,17 @@ function entryProblems({
   id,
   verifications,
   pending,
+  promotedAt,
 }: Finding): RegistryProblem[] {
+  if (verifications.length && !promotedAt) {
+    return [
+      {
+        findingId: id,
+        what: "el hallazgo tiene verificación pero no `promotedAt`.",
+        fix: "anotá en `promotedAt` el instante UTC en que la verificación llegó a main (o el del commit que la agrega).",
+      },
+    ]
+  }
   if (!verifications.length && !pending) {
     return [
       {
@@ -210,6 +228,29 @@ export async function findRegistryProblems(
   ]
 }
 
+/** Frecuencia de un tipo de error antes y después de convertirlo en verificación. */
+export interface FindingFrequency {
+  id: string
+  promotedAt: string | undefined
+  before: number
+  after: number
+}
+
+/**
+ * Cuenta las ocurrencias de cada tipo antes y después de su promoción. Una ocurrencia posterior muestra que la
+ * verificación no alcanzó y tiene una brecha. Un registro inválido no tiene frecuencias.
+ */
+export function findingFrequencies(raw: unknown): FindingFrequency[] {
+  const parsed = registrySchema.safeParse(raw)
+  if (!parsed.success) return []
+  return parsed.data.findings.map(({ id, occurrences, promotedAt }) => {
+    const after = promotedAt
+      ? occurrences.filter(({ at }) => at > promotedAt).length
+      : 0
+    return { id, promotedAt, before: occurrences.length - after, after }
+  })
+}
+
 /** Hallazgos sin verificación todavía, para mostrarlos como aviso sin bloquear. Un registro inválido no tiene. */
 export function pendingFindings(raw: unknown) {
   const parsed = registrySchema.safeParse(raw)
@@ -230,7 +271,7 @@ export class StaleSuppressionsError extends Error {
   readonly code = "stale_lint_suppressions"
   constructor(options: { cause: unknown }) {
     super(
-      "eslint-suppressions.json registra errores que ya no existen. Ejecutá bun lint --prune-suppressions y commiteá el archivo.",
+      "ERROR: eslint-suppressions.json registra errores que ya no existen. POR QUÉ: el umbral de errores tolerados no bajó y dejaría pasar uno nuevo. CÓMO: ejecutá bun lint --prune-suppressions y commiteá el archivo.",
       options,
     )
   }

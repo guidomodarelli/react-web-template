@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import {
+  findingFrequencies,
   findRegistryProblems,
   findSampleProblems,
   pendingFindings,
@@ -14,12 +15,15 @@ const occurrences = [
   {
     reviewer: "codex",
     url: "https://github.com/example/project/pull/1#discussion_r1",
+    at: "2026-11-27T10:00:00Z",
   },
 ]
+const promotedAt = "2026-11-28T00:00:00Z"
 const lintFinding = {
   id: "test-body-logic",
   errorType: "Bucles en pruebas",
   occurrences,
+  promotedAt,
   verifications: [{ kind: "lint", rule: "review-findings/test-body-logic" }],
 }
 const registry = (findings: unknown[]) => ({
@@ -49,6 +53,7 @@ it("acepta un registro cuyas verificaciones existen y cubre cada regla de hallaz
         id: "checkout-payment",
         errorType: "Medio de pago",
         occurrences: [],
+        promotedAt,
         verifications: [
           {
             kind: "test",
@@ -72,6 +77,7 @@ it("señala la prueba que ya no existe o cambió de nombre, con cómo corregirlo
         id: "missing-file",
         errorType: "Archivo borrado",
         occurrences,
+        promotedAt,
         verifications: [
           { kind: "e2e", file: "e2e/gone.spec.ts", title: "algo" },
         ],
@@ -80,6 +86,7 @@ it("señala la prueba que ya no existe o cambió de nombre, con cómo corregirlo
         id: "renamed-test",
         errorType: "Prueba renombrada",
         occurrences,
+        promotedAt,
         verifications: [
           {
             kind: "test",
@@ -119,6 +126,7 @@ it("exige una verificación o el motivo de pendiente, y que cada regla tenga su 
         id: "unknown-rule",
         errorType: "Regla inexistente",
         occurrences,
+        promotedAt,
         verifications: [{ kind: "lint", rule: "review-findings/unknown" }],
       },
     ]),
@@ -215,4 +223,52 @@ describe("muestras de las reglas", () => {
       },
     ])
   })
+})
+
+it("exige la fecha de promoción de un hallazgo que ya tiene verificación", async () => {
+  const { promotedAt: _omitted, ...withoutDate } = lintFinding
+
+  const problems = await findRegistryProblems(registry([withoutDate]), {
+    root,
+    reviewRules,
+  })
+
+  expect(problems.map(({ findingId, what }) => ({ findingId, what }))).toEqual([
+    {
+      findingId: "test-body-logic",
+      what: "el hallazgo tiene verificación pero no `promotedAt`.",
+    },
+  ])
+})
+
+it("cuenta las ocurrencias de cada tipo antes y después de su promoción", () => {
+  const recurring = {
+    ...lintFinding,
+    occurrences: [
+      ...occurrences,
+      {
+        reviewer: "human",
+        url: "https://github.com/example/project/pull/2#discussion_r2",
+        at: "2026-11-29T09:00:00Z",
+      },
+    ],
+  }
+
+  const frequencies = findingFrequencies(
+    registry([
+      recurring,
+      {
+        id: "open-pr",
+        errorType: "PR abierto",
+        occurrences,
+        verifications: [],
+        pending: "Todavía no está en main.",
+      },
+    ]),
+  )
+
+  expect(frequencies).toEqual([
+    { id: "test-body-logic", promotedAt, before: 1, after: 1 },
+    { id: "open-pr", promotedAt: undefined, before: 1, after: 0 },
+  ])
 })

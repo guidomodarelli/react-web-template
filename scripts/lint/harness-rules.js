@@ -21,7 +21,7 @@ const REPORTED_BOUNDARY_RULE = "@typescript-eslint/no-restricted-imports"
  * @param {{ what: string, why: string, fix: string }} message
  */
 const agentMessage = (checkId, { what, why, fix }) =>
-  `[${checkId}] QUÉ: ${what} POR QUÉ: ${why} CÓMO: ${fix} (Ver «Promoción de hallazgos de revisión» en AGENTS.md)`
+  `ERROR: [${checkId}] ${what} POR QUÉ: ${why} CÓMO: ${fix} (Ver «Promoción de hallazgos de revisión» en AGENTS.md)`
 
 /**
  * Hallazgos de revisión convertidos en reglas de lint. Cada uno trae una muestra que debe marcarse (`violating`) y su

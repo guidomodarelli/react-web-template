@@ -9,6 +9,7 @@ import { color, showProgress } from "./terminal"
 import {
   describeProblem,
   findRegistryProblems,
+  findingFrequencies,
   findSampleProblems,
   lintWithHarness,
   pendingFindings,
@@ -83,6 +84,16 @@ for (const [index, { label, check }] of steps.entries()) {
 for (const { id, pending } of pendingFindings(raw)) {
   console.log(
     color(`! [${id}] Sin verificación todavía: ${pending}`, "heading"),
+  )
+}
+for (const { id, after } of findingFrequencies(raw).filter(
+  (frequency) => frequency.after > 0,
+)) {
+  console.log(
+    color(
+      `! [${id}] Volvió a aparecer en ${after} revisión(es) después de su promoción: ampliá su verificación.`,
+      "heading",
+    ),
   )
 }
 if (failures) {
