@@ -36,6 +36,56 @@
           "rule": "review-findings/boolean-mode-parameter"
         }
       ]
+    },
+    {
+      "id": "layer-boundary-root-bypass",
+      "errorType": "Un límite de importación que solo reconoce rutas con subcarpeta deja pasar la raíz de la capa (un barrel o su index).",
+      "occurrences": [
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4727847547",
+          "at": "2026-11-28T16:16:25Z"
+        }
+      ],
+      "promotedAt": "2026-11-28T16:59:00Z",
+      "verifications": [
+        {
+          "kind": "script",
+          "file": "scripts/lint/harness-rules.js"
+        }
+      ]
+    },
+    {
+      "id": "unparsed-sample-accepted",
+      "errorType": "Un control toma un error de parseo como ausencia del error que busca y da por buena una entrada que no se pudo leer.",
+      "occurrences": [
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4727847555",
+          "at": "2026-11-28T16:16:25Z"
+        }
+      ],
+      "promotedAt": "2026-11-28T16:59:00Z",
+      "verifications": [
+        {
+          "kind": "test",
+          "file": "scripts/review-findings.test.ts",
+          "title": "rechaza una muestra que no se puede leer en vez de tomarla como corregida"
+        }
+      ]
+    },
+    {
+      "id": "schema-rejects-documented-value",
+      "errorType": "Un esquema de validación rechaza un valor que la regla o la documentación del mismo cambio permiten.",
+      "occurrences": [],
+      "promotedAt": "2026-11-28T16:59:00Z",
+      "verifications": [
+        {
+          "kind": "test",
+          "file": "scripts/review-findings.test.ts",
+          "title": "acepta `own review` como origen de una ocurrencia y rechaza otro texto que no sea un enlace"
+        }
+      ]
     }
   ]
 }

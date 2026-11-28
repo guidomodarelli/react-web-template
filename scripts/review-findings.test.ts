@@ -272,3 +272,61 @@ it("cuenta las ocurrencias de cada tipo antes y después de su promoción", () =
     { id: "open-pr", promotedAt: undefined, before: 1, after: 0 },
   ])
 })
+
+describe("muestra que no se puede leer", () => {
+  const loop =
+    'import { expect, it } from "vitest"\nit("suma", () => {\n  for (const value of [1]) expect(value).toBe(1)\n})\n'
+  let problems: Awaited<ReturnType<typeof findSampleProblems>> = []
+
+  beforeAll(async () => {
+    problems = await findSampleProblems([
+      {
+        id: "unparsable",
+        rule: "review-findings/test-body-logic",
+        file: "src/sample.test.ts",
+        violating: loop,
+        compliant: "export const =\n",
+      },
+    ])
+  })
+
+  it("rechaza una muestra que no se puede leer en vez de tomarla como corregida", () => {
+    expect(problems).toEqual([
+      {
+        findingId: "unparsable",
+        what: expect.stringMatching(
+          /^la muestra corregida de review-findings\/test-body-logic no se puede leer: Parsing error/u,
+        ),
+        fix: expect.any(String),
+      },
+    ])
+  })
+})
+
+it("acepta `own review` como origen de una ocurrencia y rechaza otro texto que no sea un enlace", async () => {
+  const ownReview = {
+    ...lintFinding,
+    occurrences: [
+      { reviewer: "agent", url: "own review", at: "2026-11-27T10:00:00Z" },
+    ],
+  }
+  const unknownSource = {
+    ...lintFinding,
+    id: "unknown-source",
+    occurrences: [
+      { reviewer: "agent", url: "revisión propia", at: "2026-11-27T10:00:00Z" },
+    ],
+  }
+
+  const accepted = await findRegistryProblems(registry([ownReview]), {
+    root,
+    reviewRules,
+  })
+  const rejected = await findRegistryProblems(
+    registry([ownReview, unknownSource]),
+    { root, reviewRules },
+  )
+
+  expect(accepted).toEqual([])
+  expect(rejected.map(({ findingId }) => findingId)).toEqual(["registro"])
+})

@@ -134,7 +134,12 @@ const FRAMEWORK_PACKAGES = ["@tanstack/*", "react", "react-dom"]
 const OUTER_LAYERS = ["adapters", "server", "routes", "components"]
 /** Importaciones de una capa, por el alias `@/` o por una ruta relativa. */
 const layerImports = (layers) =>
-  layers.flatMap((layer) => [`@/${layer}/*`, `**/${layer}/**`])
+  layers.flatMap((layer) => [
+    `@/${layer}`,
+    `@/${layer}/*`,
+    `**/${layer}`,
+    `**/${layer}/**`,
+  ])
 
 const domainPattern = {
   group: [
@@ -216,6 +221,23 @@ export const HARNESS_RULE_SAMPLES = [
       'import { storage } from "@/server/storage"\nexport { storage }\n',
     compliant:
       'import type { Storage } from "@/server/storage"\nexport type { Storage }\n',
+  },
+  // La raíz de la capa (un barrel o su index) también es la capa: sin estas muestras, un patrón que exige `/`
+  // después del nombre la dejaba pasar (hallazgo `layer-boundary-root-bypass`).
+  {
+    id: "components-import-server-root",
+    rule: REPORTED_BOUNDARY_RULE,
+    file: "src/components/sample.tsx",
+    violating: 'import { storage } from "@/server"\nexport { storage }\n',
+    compliant:
+      'import type { Storage } from "@/server"\nexport type { Storage }\n',
+  },
+  {
+    id: "domain-imports-outer-layer-root",
+    rule: REPORTED_BOUNDARY_RULE,
+    file: "src/domain/sample.ts",
+    violating: 'import { database } from "../adapters"\nexport { database }\n',
+    compliant: 'import { total } from "./invoice"\nexport { total }\n',
   },
 ]
 

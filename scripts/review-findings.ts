@@ -32,6 +32,9 @@ const verificationSchema = z.discriminatedUnion("kind", [
  */
 const instantSchema = z.iso.datetime({ precision: 0 })
 
+/** Origen de una ocurrencia que salió de la revisión propia del agente, sin comentario que enlazar. */
+const OWN_REVIEW = "own review"
+
 const registrySchema = z.object({
   description: z.string(),
   findings: z.array(
@@ -41,7 +44,7 @@ const registrySchema = z.object({
       occurrences: z.array(
         z.object({
           reviewer: z.enum(["codex", "claude", "human", "agent"]),
-          url: z.url(),
+          url: z.union([z.url(), z.literal(OWN_REVIEW)]),
           at: instantSchema,
         }),
       ),
@@ -394,6 +397,52 @@ export interface HarnessRuleSample {
   compliant: string
 }
 
+const SAMPLE_VARIANT_LABEL = {
+  violating: "con el error",
+  compliant: "corregida",
+} as const
+
+/**
+ * Problemas de una variante de una muestra. Un error de parseo no trae `ruleId`: si no se rechaza antes, una muestra
+ * corregida que no se puede leer pasa como si la regla la aceptara (hallazgo `unparsed-sample-accepted`).
+ */
+function sampleVariantProblems(
+  sample: HarnessRuleSample,
+  variant: keyof typeof SAMPLE_VARIANT_LABEL,
+  messages: readonly LintMessage[],
+): RegistryProblem[] {
+  const parseError = messages.find(({ ruleId }) => ruleId === null)
+  if (parseError) {
+    return [
+      {
+        findingId: sample.id,
+        what: `la muestra ${SAMPLE_VARIANT_LABEL[variant]} de ${sample.rule} no se puede leer: ${parseError.message}`,
+        fix: "corregí la sintaxis de la muestra en scripts/lint/harness-rules.js.",
+      },
+    ]
+  }
+  const reported = messages.some(({ ruleId }) => ruleId === sample.rule)
+  if (variant === "violating" && !reported) {
+    return [
+      {
+        findingId: sample.id,
+        what: `${sample.rule} no marca su muestra con el error.`,
+        fix: "revisá el selector o los archivos de la regla en scripts/lint/harness-rules.js.",
+      },
+    ]
+  }
+  if (variant === "compliant" && reported) {
+    return [
+      {
+        findingId: sample.id,
+        what: `${sample.rule} marca también la muestra corregida.`,
+        fix: "acotá la regla para que no castigue la corrección que recomienda su mensaje.",
+      },
+    ]
+  }
+  return []
+}
+
 /** Dónde se escribe una muestra: su archivo con el id delante, para lintear todas las muestras juntas. */
 const samplePath = ({ id, file }: HarnessRuleSample) =>
   join(dirname(file), `${id}.${basename(file)}`)
@@ -425,35 +474,20 @@ export async function findSampleProblems(
           variantRoot,
           samples.map(samplePath),
         )
-        /** Whether the sample's own file reports the sample's rule. */
+        /** The messages lint reported for the sample's own file. */
         return (sample: HarnessRuleSample) =>
-          report.some(
-            ({ filePath, messages }) =>
-              resolve(filePath) === resolve(variantRoot, samplePath(sample)) &&
-              messages.some(({ ruleId }) => ruleId === sample.rule),
-          )
+          report
+            .filter(
+              ({ filePath }) =>
+                resolve(filePath) === resolve(variantRoot, samplePath(sample)),
+            )
+            .flatMap(({ messages }) => messages)
       }),
     )
-    const [violatingReported, compliantReported] = reports
-    return samples.flatMap((sample): RegistryProblem[] => [
-      ...(violatingReported(sample)
-        ? []
-        : [
-            {
-              findingId: sample.id,
-              what: `${sample.rule} no marca su muestra con el error.`,
-              fix: "revisá el selector o los archivos de la regla en scripts/lint/harness-rules.js.",
-            },
-          ]),
-      ...(compliantReported(sample)
-        ? [
-            {
-              findingId: sample.id,
-              what: `${sample.rule} marca también la muestra corregida.`,
-              fix: "acotá la regla para que no castigue la corrección que recomienda su mensaje.",
-            },
-          ]
-        : []),
+    const [violatingMessages, compliantMessages] = reports
+    return samples.flatMap((sample) => [
+      ...sampleVariantProblems(sample, "violating", violatingMessages(sample)),
+      ...sampleVariantProblems(sample, "compliant", compliantMessages(sample)),
     ])
   } finally {
     await rm(workspace, { recursive: true, force: true })
