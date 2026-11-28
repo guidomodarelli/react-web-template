@@ -1,0 +1,371 @@
+import { execFile } from "node:child_process"
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { basename, dirname, join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+import { promisify } from "node:util"
+import { z } from "zod"
+
+const run = promisify(execFile)
+
+/** Configuración de lint con solo las reglas del harness (hallazgos promovidos y límites entre capas). */
+export const HARNESS_LINT_CONFIG = fileURLToPath(
+  new URL("./lint/harness.eslint.config.js", import.meta.url),
+)
+export const REVIEW_FINDINGS_REGISTRY = "docs/review-findings.json"
+/** El reporte JSON de todo el repositorio supera el búfer de 1 MiB que execFile usa por defecto. */
+const LINT_OUTPUT_LIMIT_BYTES = 67_108_864
+
+const verificationSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("lint"), rule: z.string().min(1) }),
+  z.object({
+    kind: z.enum(["test", "e2e"]),
+    file: z.string().min(1),
+    title: z.string().min(1),
+  }),
+  z.object({ kind: z.literal("script"), file: z.string().min(1) }),
+])
+
+const registrySchema = z.object({
+  description: z.string(),
+  findings: z.array(
+    z.object({
+      id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u),
+      errorType: z.string().min(1),
+      occurrences: z.array(
+        z.object({
+          reviewer: z.enum(["codex", "claude", "human", "agent"]),
+          url: z.url(),
+        }),
+      ),
+      verifications: z.array(verificationSchema),
+      pending: z.string().min(1).optional(),
+    }),
+  ),
+})
+
+/** Un problema del registro, con lo que hace falta para corregirlo sin leer el código del control. */
+export interface RegistryProblem {
+  findingId: string
+  what: string
+  fix: string
+}
+
+/** Formatea un problema como lo leen las personas y los agentes: qué pasa y cómo se corrige. */
+export function describeProblem({ findingId, what, fix }: RegistryProblem) {
+  return `[${findingId}] QUÉ: ${what} CÓMO: ${fix}`
+}
+
+type Finding = z.infer<typeof registrySchema>["findings"][number]
+type Verification = Finding["verifications"][number]
+type FileVerification = Exclude<Verification, { kind: "lint" }>
+
+/** Problemas de una entrada que no dependen del repositorio: tiene que tener verificación o motivo, no ambos. */
+function entryProblems({
+  id,
+  verifications,
+  pending,
+}: Finding): RegistryProblem[] {
+  if (!verifications.length && !pending) {
+    return [
+      {
+        findingId: id,
+        what: "el hallazgo no tiene verificación automatizada ni motivo de pendiente.",
+        fix: "agregá la regla, prueba o e2e que lo detecta en `verifications`, o explicá en `pending` por qué todavía no se puede.",
+      },
+    ]
+  }
+  if (verifications.length && pending) {
+    return [
+      {
+        findingId: id,
+        what: "tiene verificaciones y además figura como pendiente.",
+        fix: "borrá `pending` si la verificación ya lo cubre.",
+      },
+    ]
+  }
+  return []
+}
+
+/** Lee el archivo de una verificación; `undefined` si no existe. */
+async function readVerificationFile(
+  root: string,
+  findingId: string,
+  file: string,
+) {
+  try {
+    return await readFile(join(root, file), "utf8")
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT")
+      return undefined
+    throw new Error(`No se pudo leer ${file} del hallazgo ${findingId}.`, {
+      cause: error,
+    })
+  }
+}
+
+/** Comprueba que el archivo de una prueba o script exista y que la prueba nombrada siga ahí. */
+async function fileVerificationProblems(
+  root: string,
+  findingId: string,
+  verification: FileVerification,
+): Promise<RegistryProblem[]> {
+  const content = await readVerificationFile(root, findingId, verification.file)
+  if (content === undefined)
+    return [
+      {
+        findingId,
+        what: `no existe ${verification.file}.`,
+        fix: "apuntá a la prueba que cubre el hallazgo o restaurala.",
+      },
+    ]
+  if (verification.kind === "script" || content.includes(verification.title))
+    return []
+  return [
+    {
+      findingId,
+      what: `${verification.file} no tiene una prueba llamada «${verification.title}».`,
+      fix: "si la prueba cambió de nombre, actualizá `title`; si se borró, restaurala o registrá la que la reemplaza.",
+    },
+  ]
+}
+
+/** Comprueba que la regla de lint de una verificación exista en el plugin de hallazgos. */
+function lintVerificationProblems(
+  findingId: string,
+  rule: string,
+  reviewRules: readonly string[],
+): RegistryProblem[] {
+  if (reviewRules.includes(rule)) return []
+  return [
+    {
+      findingId,
+      what: `la regla ${rule} no existe en scripts/lint/harness-rules.js.`,
+      fix: "agregala a REVIEW_FINDING_RULES con su mensaje y su muestra, o corregí el nombre.",
+    },
+  ]
+}
+
+/**
+ * Valida el registro contra el repositorio: cada hallazgo apunta a una verificación que existe (una regla del harness,
+ * o un archivo con la prueba nombrada) o explica por qué sigue pendiente, y cada regla de hallazgo tiene su entrada.
+ * @param raw Contenido de docs/review-findings.json ya parseado como JSON.
+ * @param context `root` del repositorio y las reglas `review-findings/*` que define scripts/lint/harness-rules.js.
+ */
+export async function findRegistryProblems(
+  raw: unknown,
+  context: { root: string; reviewRules: readonly string[] },
+): Promise<RegistryProblem[]> {
+  const parsed = registrySchema.safeParse(raw)
+  if (!parsed.success) {
+    return [
+      {
+        findingId: "registro",
+        what: `${REVIEW_FINDINGS_REGISTRY} no tiene el formato esperado: ${z.prettifyError(parsed.error).replaceAll("\n", " ")}`,
+        fix: "corregí la entrada según el esquema de scripts/review-findings.ts.",
+      },
+    ]
+  }
+  const { findings } = parsed.data
+  const duplicated = findings.filter(
+    ({ id }, index) => findings.findIndex((other) => other.id === id) !== index,
+  )
+  const registeredRules = new Set(
+    findings.flatMap(({ verifications }) =>
+      verifications.flatMap((verification) =>
+        verification.kind === "lint" ? [verification.rule] : [],
+      ),
+    ),
+  )
+  const verificationProblems = await Promise.all(
+    findings.flatMap(({ id, verifications }) =>
+      verifications.map((verification) =>
+        verification.kind === "lint"
+          ? Promise.resolve(
+              lintVerificationProblems(
+                id,
+                verification.rule,
+                context.reviewRules,
+              ),
+            )
+          : fileVerificationProblems(context.root, id, verification),
+      ),
+    ),
+  )
+  return [
+    ...duplicated.map(({ id }) => ({
+      findingId: id,
+      what: "el identificador está repetido.",
+      fix: "uní las dos entradas o renombrá una.",
+    })),
+    ...findings.flatMap(entryProblems),
+    ...verificationProblems.flat(),
+    ...context.reviewRules
+      .filter((rule) => !registeredRules.has(rule))
+      .map((rule) => ({
+        findingId: rule,
+        what: "la regla de hallazgo no figura en el registro.",
+        fix: `agregá su hallazgo a ${REVIEW_FINDINGS_REGISTRY} con las revisiones donde apareció.`,
+      })),
+  ]
+}
+
+/** Hallazgos sin verificación todavía, para mostrarlos como aviso sin bloquear. Un registro inválido no tiene. */
+export function pendingFindings(raw: unknown) {
+  const parsed = registrySchema.safeParse(raw)
+  return parsed.success
+    ? parsed.data.findings.flatMap(({ id, pending }) =>
+        pending ? [{ id, pending }] : [],
+      )
+    : []
+}
+
+const STALE_SUPPRESSIONS = /suppressions left that do not occur anymore/u
+
+/**
+ * eslint-suppressions.json todavía cuenta errores que ya se corrigieron. Se exige podarlo para que el umbral de
+ * errores tolerados baje con cada arreglo y no deje lugar a uno nuevo.
+ */
+export class StaleSuppressionsError extends Error {
+  readonly code = "stale_lint_suppressions"
+  constructor(options: { cause: unknown }) {
+    super(
+      "eslint-suppressions.json registra errores que ya no existen. Ejecutá bun lint --prune-suppressions y commiteá el archivo.",
+      options,
+    )
+  }
+}
+
+interface LintMessage {
+  ruleId: string | null
+  message: string
+  line: number
+}
+interface LintFileResult {
+  filePath: string
+  messages: LintMessage[]
+}
+
+/**
+ * Corre `bun lint` con la configuración del harness y devuelve los reportes por archivo.
+ * `bun lint` sale con 1 cuando encuentra errores, así que se lee su JSON también en ese caso.
+ */
+export async function lintWithHarness(
+  cwd: string,
+  targets: readonly string[],
+): Promise<LintFileResult[]> {
+  const args = [
+    "lint",
+    "--no-config-lookup",
+    "-c",
+    HARNESS_LINT_CONFIG,
+    "-f",
+    "json",
+    ...targets,
+  ]
+  const output = await run("bun", args, {
+    cwd,
+    windowsHide: true,
+    maxBuffer: LINT_OUTPUT_LIMIT_BYTES,
+  }).catch((error: unknown) => {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === 1 &&
+      "stdout" in error &&
+      typeof error.stdout === "string"
+    ) {
+      return { stdout: error.stdout }
+    }
+    if (
+      error &&
+      typeof error === "object" &&
+      "stderr" in error &&
+      typeof error.stderr === "string" &&
+      STALE_SUPPRESSIONS.test(error.stderr)
+    ) {
+      throw new StaleSuppressionsError({ cause: error })
+    }
+    throw new Error(
+      `No se pudo correr bun lint con ${HARNESS_LINT_CONFIG} en ${cwd}.`,
+      { cause: error },
+    )
+  })
+  return JSON.parse(output.stdout) as LintFileResult[]
+}
+
+/** Muestra de una regla: `violating` debe reportar `rule` y `compliant` no. */
+export interface HarnessRuleSample {
+  id: string
+  rule: string
+  file: string
+  violating: string
+  compliant: string
+}
+
+/** Dónde se escribe una muestra: su archivo con el id delante, para lintear todas las muestras juntas. */
+const samplePath = ({ id, file }: HarnessRuleSample) =>
+  join(dirname(file), `${id}.${basename(file)}`)
+
+/**
+ * Lintea las muestras en dos directorios temporales (con el error y corregidas) para probar que cada regla falla sin
+ * el arreglo y acepta la corrección. Devuelve un problema por muestra que no se comporta así.
+ */
+export async function findSampleProblems(
+  samples: readonly HarnessRuleSample[],
+) {
+  const workspace = await mkdtemp(join(tmpdir(), "review-findings-"))
+  try {
+    const reports = await Promise.all(
+      (["violating", "compliant"] as const).map(async (variant) => {
+        const variantRoot = join(workspace, variant)
+        await Promise.all(
+          samples.map(async (sample) => {
+            await mkdir(dirname(join(variantRoot, samplePath(sample))), {
+              recursive: true,
+            })
+            await writeFile(
+              join(variantRoot, samplePath(sample)),
+              sample[variant],
+            )
+          }),
+        )
+        const report = await lintWithHarness(
+          variantRoot,
+          samples.map(samplePath),
+        )
+        /** Whether the sample's own file reports the sample's rule. */
+        return (sample: HarnessRuleSample) =>
+          report.some(
+            ({ filePath, messages }) =>
+              resolve(filePath) === resolve(variantRoot, samplePath(sample)) &&
+              messages.some(({ ruleId }) => ruleId === sample.rule),
+          )
+      }),
+    )
+    const [violatingReported, compliantReported] = reports
+    return samples.flatMap((sample): RegistryProblem[] => [
+      ...(violatingReported(sample)
+        ? []
+        : [
+            {
+              findingId: sample.id,
+              what: `${sample.rule} no marca su muestra con el error.`,
+              fix: "revisá el selector o los archivos de la regla en scripts/lint/harness-rules.js.",
+            },
+          ]),
+      ...(compliantReported(sample)
+        ? [
+            {
+              findingId: sample.id,
+              what: `${sample.rule} marca también la muestra corregida.`,
+              fix: "acotá la regla para que no castigue la corrección que recomienda su mensaje.",
+            },
+          ]
+        : []),
+    ])
+  } finally {
+    await rm(workspace, { recursive: true, force: true })
+  }
+}

@@ -1,0 +1,218 @@
+// @vitest-environment node
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import {
+  findRegistryProblems,
+  findSampleProblems,
+  pendingFindings,
+} from "./review-findings"
+
+const reviewRules = ["review-findings/test-body-logic"]
+const occurrences = [
+  {
+    reviewer: "codex",
+    url: "https://github.com/example/project/pull/1#discussion_r1",
+  },
+]
+const lintFinding = {
+  id: "test-body-logic",
+  errorType: "Bucles en pruebas",
+  occurrences,
+  verifications: [{ kind: "lint", rule: "review-findings/test-body-logic" }],
+}
+const registry = (findings: unknown[]) => ({
+  description: "Registro de prueba",
+  findings,
+})
+let root = ""
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "review-registry-"))
+  await mkdir(join(root, "src"), { recursive: true })
+  await writeFile(
+    join(root, "src", "checkout.test.ts"),
+    'it("confirma el pedido con el medio de pago que muestra", () => {})\n',
+  )
+})
+
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true })
+})
+
+it("acepta un registro cuyas verificaciones existen y cubre cada regla de hallazgo", async () => {
+  const problems = await findRegistryProblems(
+    registry([
+      lintFinding,
+      {
+        id: "checkout-payment",
+        errorType: "Medio de pago",
+        occurrences: [],
+        verifications: [
+          {
+            kind: "test",
+            file: "src/checkout.test.ts",
+            title: "confirma el pedido con el medio de pago que muestra",
+          },
+        ],
+      },
+    ]),
+    { root, reviewRules },
+  )
+
+  expect(problems).toEqual([])
+})
+
+it("señala la prueba que ya no existe o cambió de nombre, con cómo corregirlo", async () => {
+  const problems = await findRegistryProblems(
+    registry([
+      lintFinding,
+      {
+        id: "missing-file",
+        errorType: "Archivo borrado",
+        occurrences,
+        verifications: [
+          { kind: "e2e", file: "e2e/gone.spec.ts", title: "algo" },
+        ],
+      },
+      {
+        id: "renamed-test",
+        errorType: "Prueba renombrada",
+        occurrences,
+        verifications: [
+          {
+            kind: "test",
+            file: "src/checkout.test.ts",
+            title: "un nombre viejo",
+          },
+        ],
+      },
+    ]),
+    { root, reviewRules },
+  )
+
+  expect(problems).toEqual([
+    {
+      findingId: "missing-file",
+      what: "no existe e2e/gone.spec.ts.",
+      fix: expect.stringContaining("apuntá a la prueba"),
+    },
+    {
+      findingId: "renamed-test",
+      what: "src/checkout.test.ts no tiene una prueba llamada «un nombre viejo».",
+      fix: expect.stringContaining("actualizá `title`"),
+    },
+  ])
+})
+
+it("exige una verificación o el motivo de pendiente, y que cada regla tenga su hallazgo", async () => {
+  const problems = await findRegistryProblems(
+    registry([
+      {
+        id: "no-check",
+        errorType: "Sin verificación",
+        occurrences,
+        verifications: [],
+      },
+      {
+        id: "unknown-rule",
+        errorType: "Regla inexistente",
+        occurrences,
+        verifications: [{ kind: "lint", rule: "review-findings/unknown" }],
+      },
+    ]),
+    { root, reviewRules },
+  )
+
+  expect(problems.map(({ findingId }) => findingId)).toEqual([
+    "no-check",
+    "unknown-rule",
+    "review-findings/test-body-logic",
+  ])
+})
+
+it("rechaza un registro mal formado y no inventa pendientes", async () => {
+  const malformed = registry([{ id: "Sin Formato" }])
+
+  const problems = await findRegistryProblems(malformed, { root, reviewRules })
+
+  expect(problems).toEqual([
+    {
+      findingId: "registro",
+      what: expect.stringContaining("no tiene el formato esperado"),
+      fix: expect.any(String),
+    },
+  ])
+  expect(pendingFindings(malformed)).toEqual([])
+})
+
+it("lista los hallazgos pendientes con su motivo", () => {
+  const pending = pendingFindings(
+    registry([
+      lintFinding,
+      {
+        id: "open-pr",
+        errorType: "PR abierto",
+        occurrences,
+        verifications: [],
+        pending: "El arreglo todavía no está en main.",
+      },
+    ]),
+  )
+
+  expect(pending).toEqual([
+    { id: "open-pr", pending: "El arreglo todavía no está en main." },
+  ])
+})
+
+describe("muestras de las reglas", () => {
+  const rule = "review-findings/test-body-logic"
+  const loop =
+    'import { expect, it } from "vitest"\nit("suma", () => {\n  for (const value of [1]) expect(value).toBe(1)\n})\n'
+  const flat =
+    'import { expect, it } from "vitest"\nit("suma", () => {\n  expect(1).toBe(1)\n})\n'
+  let problems: Awaited<ReturnType<typeof findSampleProblems>> = []
+
+  // Lintear las muestras lleva unos segundos, así que corre una sola vez para los casos del bloque.
+  beforeAll(async () => {
+    problems = await findSampleProblems([
+      {
+        id: "well-formed",
+        rule,
+        file: "src/sample.test.ts",
+        violating: loop,
+        compliant: flat,
+      },
+      {
+        id: "never-fires",
+        rule,
+        file: "src/sample.test.ts",
+        violating: flat,
+        compliant: flat,
+      },
+      {
+        id: "overreaches",
+        rule,
+        file: "src/sample.test.ts",
+        violating: loop,
+        compliant: loop,
+      },
+    ])
+  })
+
+  it("detecta una muestra que su regla no marca y otra corregida que marca de más", () => {
+    expect(
+      problems.map(({ findingId, what }) => ({ findingId, what })),
+    ).toEqual([
+      {
+        findingId: "never-fires",
+        what: `${rule} no marca su muestra con el error.`,
+      },
+      {
+        findingId: "overreaches",
+        what: `${rule} marca también la muestra corregida.`,
+      },
+    ])
+  })
+})

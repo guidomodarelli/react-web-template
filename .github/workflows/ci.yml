@@ -20,6 +20,9 @@ jobs:
       - run: bun run cf:types
       - run: bun check
       - run: bun lint --type-aware
+      - run: bun run check:review-findings
+        env:
+          NO_COLOR: "1"
       - run: bun fmt --check
       - run: bun run test
       - run: bun run build

@@ -1,0 +1,223 @@
+// Reglas de lint que nacen de hallazgos de revisión y de los límites de la arquitectura hexagonal.
+// Cada hallazgo promovido a lint tiene su regla `review-findings/<id>` y su entrada en docs/review-findings.json;
+// scripts/check-review-findings.ts comprueba que ambos coincidan y que cada regla marque su muestra.
+
+/** Nombre del plugin local: las reglas se activan como `review-findings/<id>`. */
+export const REVIEW_FINDINGS_PLUGIN = "review-findings"
+
+const TEST_FILES = ["**/*.test.{ts,tsx}"]
+const SOURCE_FILES = ["src/**/*.{ts,tsx}", "scripts/**/*.ts"]
+const TEST_CALL =
+  "CallExpression:matches([callee.name=/^(it|test)$/], [callee.object.name=/^(it|test)$/][callee.property.name=/^(only|skip|fails|concurrent)$/], [callee.callee.object.name=/^(it|test)$/][callee.callee.property.name='each'])"
+const LOOP_OR_BRANCH =
+  ":matches(IfStatement, SwitchStatement, ForStatement, ForOfStatement, ForInStatement, WhileStatement, DoWhileStatement, CallExpression[callee.property.name='forEach'])"
+const BOUNDARY_RULE = "typescript/no-restricted-imports"
+// bun lint reporta la regla con el nombre de typescript-eslint.
+const REPORTED_BOUNDARY_RULE = "@typescript-eslint/no-restricted-imports"
+
+/**
+ * Arma el mensaje que lee quien corrige, persona o agente: qué falló, por qué importa y cómo arreglarlo.
+ * @param {string} checkId Identificador del hallazgo o del límite.
+ * @param {{ what: string, why: string, fix: string }} message
+ */
+const agentMessage = (checkId, { what, why, fix }) =>
+  `[${checkId}] QUÉ: ${what} POR QUÉ: ${why} CÓMO: ${fix} (Ver «Promoción de hallazgos de revisión» en AGENTS.md)`
+
+/**
+ * Hallazgos de revisión convertidos en reglas de lint. Cada uno trae una muestra que debe marcarse (`violating`) y su
+ * corrección, que no (`compliant`): el control de hallazgos lintea ambas en cada ejecución para probar que la regla
+ * falla sin el arreglo y no castiga la corrección.
+ */
+export const REVIEW_FINDING_RULES = [
+  {
+    id: "test-body-logic",
+    files: TEST_FILES,
+    selectors: [`${TEST_CALL} ${LOOP_OR_BRANCH}`],
+    message: {
+      what: "la prueba tiene un bucle o una condición dentro de su cuerpo.",
+      why: "si falla un caso no corren los siguientes y cada ejecución puede comprobar algo distinto.",
+      fix: "generá un test por caso con it.each y llevá la preparación compartida a un helper fuera del cuerpo.",
+    },
+    sample: {
+      file: "src/sample.test.ts",
+      violating:
+        'import { expect, it } from "vitest"\nit("suma", () => {\n  for (const value of [1, 2]) expect(value + 0).toBe(value)\n})\n',
+      compliant:
+        'import { expect, it } from "vitest"\nit.each([1, 2])("suma %i", (value) => {\n  expect(value + 0).toBe(value)\n})\n',
+    },
+  },
+  {
+    id: "date-parse-without-temporal",
+    files: SOURCE_FILES,
+    selectors: [
+      "CallExpression[callee.object.name='Date'][callee.property.name='parse']",
+    ],
+    message: {
+      what: "Date.parse convierte una fecha o un horario con la API Date.",
+      why: "AGENTS.md pide Temporal: Date.parse mezcla fechas de calendario con instantes y depende de la zona del proceso.",
+      fix: "usá Temporal.PlainDate para fechas sin hora o Temporal.Instant para instantes, o compará el texto ISO YYYY-MM-DD cuando solo ordenás fechas.",
+    },
+    sample: {
+      file: "src/sample.ts",
+      violating: 'export const day = Date.parse("2026-11-28")\n',
+      compliant:
+        'export const sorted = ["2026-11-28", "2026-11-01"].sort((left, right) => left.localeCompare(right))\n',
+    },
+  },
+  {
+    id: "boolean-mode-parameter",
+    files: SOURCE_FILES,
+    selectors: [
+      "FunctionDeclaration[params.length>1] > Identifier[typeAnnotation.typeAnnotation.type='TSBooleanKeyword']",
+      "VariableDeclarator > ArrowFunctionExpression[params.length>1] > Identifier[typeAnnotation.typeAnnotation.type='TSBooleanKeyword']",
+      ":function > AssignmentPattern[right.type='Literal'][right.raw=/^(true|false)$/]",
+    ],
+    message: {
+      what: "la función recibe un parámetro booleano que elige su comportamiento.",
+      why: "en la llamada `fn(a, true)` no se sabe qué significa el true y cada bandera duplica combinaciones.",
+      fix: "reemplazalo por un string con nombre (`type Scope = 'all' | 'active'`) o por un objeto de opciones, y actualizá todas las llamadas.",
+    },
+    sample: {
+      file: "src/sample.ts",
+      violating:
+        'export function labels(view: string, compact: boolean) {\n  return compact ? view : ""\n}\n',
+      compliant:
+        'export function labels(view: "full" | "compact") {\n  return view\n}\n',
+    },
+  },
+]
+
+/** @param {(typeof REVIEW_FINDING_RULES)[number]} definition */
+const selectorRule = (definition) => ({
+  meta: {
+    type: "problem",
+    docs: { description: definition.message.what },
+    messages: { found: agentMessage(definition.id, definition.message) },
+    schema: [],
+  },
+  create: (context) =>
+    Object.fromEntries(
+      definition.selectors.map((selector) => [
+        selector,
+        (node) => context.report({ node, messageId: "found" }),
+      ]),
+    ),
+})
+
+const reviewFindingsPlugin = {
+  meta: { name: REVIEW_FINDINGS_PLUGIN },
+  rules: Object.fromEntries(
+    REVIEW_FINDING_RULES.map((definition) => [
+      definition.id,
+      selectorRule(definition),
+    ]),
+  ),
+}
+
+const reviewFindingsConfig = REVIEW_FINDING_RULES.map((definition) => ({
+  files: definition.files,
+  plugins: { [REVIEW_FINDINGS_PLUGIN]: reviewFindingsPlugin },
+  rules: { [`${REVIEW_FINDINGS_PLUGIN}/${definition.id}`]: "error" },
+}))
+
+const PROVIDER_PACKAGES = [
+  "drizzle-orm",
+  "drizzle-orm/*",
+  "@neondatabase/*",
+  "better-auth",
+  "better-auth/*",
+  "files-sdk",
+  "files-sdk/*",
+  "cloudflare:*",
+]
+const FRAMEWORK_PACKAGES = ["@tanstack/*", "react", "react-dom"]
+const OUTER_LAYERS = ["adapters", "server", "routes", "components"]
+/** Importaciones de una capa, por el alias `@/` o por una ruta relativa. */
+const layerImports = (layers) =>
+  layers.flatMap((layer) => [`@/${layer}/*`, `**/${layer}/**`])
+
+const domainPattern = {
+  group: [
+    ...layerImports(["application", ...OUTER_LAYERS]),
+    ...FRAMEWORK_PACKAGES,
+    ...PROVIDER_PACKAGES,
+  ],
+  message: agentMessage("domain-imports-outer-layer", {
+    what: "src/domain importa un caso de uso, un adaptador, el servidor, la interfaz o un framework.",
+    why: "las dependencias apuntan hacia el dominio (docs/architecture.md); si el dominio depende de afuera, no se puede probar ni reutilizar solo.",
+    fix: "mové la regla al dominio y recibí lo que venga de afuera como dato, o declará un puerto en src/application.",
+  }),
+}
+const applicationPattern = {
+  group: [...layerImports(OUTER_LAYERS), ...PROVIDER_PACKAGES],
+  message: agentMessage("application-imports-adapter", {
+    what: "un caso de uso importa un adaptador, el servidor, la interfaz o un proveedor concreto.",
+    why: "los casos de uso dependen de puertos; el adaptador concreto se elige en src/server al componer la solicitud.",
+    fix: "declará un puerto en src/application, implementalo en src/adapters/outbound y pasalo desde src/server.",
+  }),
+}
+const componentsPattern = {
+  group: layerImports(["server", "adapters"]),
+  allowTypeImports: true,
+  message: agentMessage("components-import-server", {
+    what: "un componente importa código del servidor o de un adaptador.",
+    why: "los componentes viajan al navegador y ese código usa secretos, bindings o proveedores del servidor.",
+    fix: "pedí los datos con una función de servidor o una ruta, y de esas capas importá solo tipos (`import type`).",
+  }),
+}
+
+// Límites de docs/architecture.md, verificados desde el primer archivo de cada capa.
+const boundaryConfig = [
+  {
+    files: ["src/domain/**/*.ts"],
+    rules: { [BOUNDARY_RULE]: ["error", { patterns: [domainPattern] }] },
+  },
+  {
+    files: ["src/application/**/*.ts"],
+    rules: { [BOUNDARY_RULE]: ["error", { patterns: [applicationPattern] }] },
+  },
+  {
+    files: ["src/components/**/*.{ts,tsx}"],
+    rules: { [BOUNDARY_RULE]: ["error", { patterns: [componentsPattern] }] },
+  },
+]
+
+/**
+ * Muestras de cada regla del harness: `violating` debe reportar `rule` y `compliant` no. Cubren los hallazgos de
+ * revisión y los límites entre capas.
+ */
+export const HARNESS_RULE_SAMPLES = [
+  ...REVIEW_FINDING_RULES.map(({ id, sample }) => ({
+    id,
+    rule: `${REVIEW_FINDINGS_PLUGIN}/${id}`,
+    ...sample,
+  })),
+  {
+    id: "domain-imports-outer-layer",
+    rule: REPORTED_BOUNDARY_RULE,
+    file: "src/domain/sample.ts",
+    violating:
+      'import { database } from "../adapters/outbound/database"\nexport { database }\n',
+    compliant: 'import { total } from "./invoice"\nexport { total }\n',
+  },
+  {
+    id: "application-imports-adapter",
+    rule: REPORTED_BOUNDARY_RULE,
+    file: "src/application/sample.ts",
+    violating:
+      'import { drizzle } from "drizzle-orm/neon-http"\nexport { drizzle }\n',
+    compliant: 'import { total } from "../domain/invoice"\nexport { total }\n',
+  },
+  {
+    id: "components-import-server",
+    rule: REPORTED_BOUNDARY_RULE,
+    file: "src/components/sample.tsx",
+    violating:
+      'import { storage } from "@/server/storage"\nexport { storage }\n',
+    compliant:
+      'import type { Storage } from "@/server/storage"\nexport type { Storage }\n',
+  },
+]
+
+/** Configuración que suma eslint.config.js y que corre sola en CI (scripts/check-review-findings.ts). */
+export const harnessLintConfig = [...reviewFindingsConfig, ...boundaryConfig]

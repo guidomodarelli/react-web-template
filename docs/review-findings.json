@@ -1,0 +1,32 @@
+{
+  "description": "Registro de tipos de error encontrados en revisiones (Codex, Claude, personas o agentes) y de la verificación automatizada que los detecta. El procedimiento está en «Promoción de hallazgos de revisión» de AGENTS.md; bun run check:review-findings valida cada entrada. Las tres primeras vienen con la plantilla; los proyectos suman las suyas con el enlace a cada comentario de revisión.",
+  "findings": [
+    {
+      "id": "test-body-logic",
+      "errorType": "Bucles o condiciones dentro del cuerpo de una prueba: un caso que falla oculta los siguientes.",
+      "occurrences": [],
+      "verifications": [
+        { "kind": "lint", "rule": "review-findings/test-body-logic" }
+      ]
+    },
+    {
+      "id": "date-parse-without-temporal",
+      "errorType": "Lógica de fechas con Date.parse en vez de Temporal o de texto ISO.",
+      "occurrences": [],
+      "verifications": [
+        {
+          "kind": "lint",
+          "rule": "review-findings/date-parse-without-temporal"
+        }
+      ]
+    },
+    {
+      "id": "boolean-mode-parameter",
+      "errorType": "Parámetro booleano que cambia el comportamiento de una función.",
+      "occurrences": [],
+      "verifications": [
+        { "kind": "lint", "rule": "review-findings/boolean-mode-parameter" }
+      ]
+    }
+  ]
+}
