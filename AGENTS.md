@@ -47,6 +47,7 @@
 
 - `.data/` está fuera de Git. `.data/dev` (datos de desarrollo), `.data/backups` y `.data/neon-test-branches.json` se conservan. `.data/test` guarda compilaciones y cachés de pruebas que se regeneran.
 - Los datos temporales van a `.data/tmp/<tarea>`, creados con `createTemporaryDataDirectory` de `scripts/data-storage.ts`, y se borran al terminar. Reutilizá una misma carpeta para compilaciones de comparación en vez de numerarlas.
+- Un proceso que sirve datos desde `.data` (por ejemplo, un servidor de pruebas que usa la compilación de `.data/test`) los marca con `registerDataOwner` y quita la marca al salir: `data:clean` no borra lo que tiene un proceso vivo, sin importar su antigüedad, y vuelve a revisarlo justo antes de borrar.
 - `bun run data:clean` lista y borra lo descartable. El pre-push falla si lo no persistente de `.data` supera `DATA_LIMIT_MB` (150 MB por defecto) y avisa si quedan restos viejos.
 
 ## Ramas de prueba en Neon

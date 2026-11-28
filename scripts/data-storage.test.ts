@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { execFile } from "node:child_process"
 import {
+  lstat,
   mkdir,
   mkdtemp,
   readdir,
@@ -17,9 +18,12 @@ import { afterEach, describe, expect, it } from "vitest"
 import {
   checkDataDirectory,
   createTemporaryDataDirectory,
+  DATA_OWNERS_DIRECTORY,
   OWNER_PID_FILE,
   readDataLimitMb,
+  registerDataOwner,
   removeDataEntries,
+  type DataFileSystem,
   scanDataDirectory,
 } from "./data-storage"
 
@@ -162,10 +166,11 @@ describe("removeDataEntries", () => {
       (entry) => entry.kind === "persistent",
     )
 
-    const failures = await removeDataEntries(project, [
-      ...discardable,
-      ...persistent,
-    ])
+    const { failures } = await removeDataEntries(
+      project,
+      [...discardable, ...persistent],
+      { isProcessAlive: onlyLivePid },
+    )
 
     expect(failures.map((failure) => failure.entry.path)).toEqual([
       ".data/dev",
@@ -181,6 +186,122 @@ describe("removeDataEntries", () => {
       "hmr-recent",
       "watch-active",
     ])
+  })
+
+  it("skips entries that became in use or changed after the scan", async () => {
+    const project = await createProject()
+    const scan = await scanDataDirectory(project, {
+      isProcessAlive: onlyLivePid,
+    })
+    const discardable = scan.entries.filter((entry) => entry.discardable)
+    await writeFile(
+      join(project, ".data", "tmp", "watch-orphan", OWNER_PID_FILE),
+      String(LIVE_PID),
+    )
+    await writeFile(join(project, ".data", "perf", "new-build.js"), "x")
+
+    const removal = await removeDataEntries(project, discardable, {
+      isProcessAlive: onlyLivePid,
+    })
+
+    expect(removal.removed.map((entry) => entry.path)).toEqual([
+      ".data/test",
+      ".data/tmp/runtime-old",
+    ])
+    expect(removal.skipped).toEqual([
+      {
+        entry: expect.objectContaining({ path: ".data/perf" }),
+        reason: "modificado recientemente",
+      },
+      {
+        entry: expect.objectContaining({ path: ".data/tmp/watch-orphan" }),
+        reason: expect.stringMatching(/424242, que sigue activo/),
+      },
+    ])
+    expect((await stat(join(project, ".data", "perf"))).isDirectory()).toBe(
+      true,
+    )
+  })
+})
+
+describe("registerDataOwner", () => {
+  it("keeps an entry used by a live process regardless of its age", async () => {
+    const project = await createProject()
+    const releaseOwner = await registerDataOwner(
+      [join(project, ".data", "test", "build"), join(project, "outside")],
+      project,
+    )
+
+    const whileOwned = await scanDataDirectory(project, { staleMs: 0 })
+    releaseOwner()
+    const afterRelease = await scanDataDirectory(project, { staleMs: 0 })
+
+    const testEntry = (scan: typeof whileOwned) =>
+      scan.entries.find((entry) => entry.path === ".data/test")
+    expect(testEntry(whileOwned)).toMatchObject({
+      discardable: false,
+      inUse: expect.stringContaining(
+        `${DATA_OWNERS_DIRECTORY}/${String(process.pid)}.lock`,
+      ),
+    })
+    expect(testEntry(afterRelease)?.discardable).toBe(true)
+  })
+})
+
+/** Wraps a filesystem read so it fails with `code` for the paths that `matches` selects. */
+function failWith<Result>(
+  code: string,
+  matches: (path: string) => boolean,
+  operation: (path: string) => Promise<Result>,
+) {
+  return (path: string) =>
+    matches(path)
+      ? Promise.reject(Object.assign(new Error(`${code}: ${path}`), { code }))
+      : operation(path)
+}
+
+const readEntries = (path: string) => readdir(path, { withFileTypes: true })
+
+describe("scan with vanishing entries", () => {
+  it("skips entries removed by another process during the scan", async () => {
+    const project = await createProject()
+    const fileSystem: DataFileSystem = {
+      lstat: failWith(
+        "ENOENT",
+        (path) => path.endsWith("perf"),
+        (path) => lstat(path),
+      ),
+      readdir: failWith(
+        "ENOTDIR",
+        (path) => path.endsWith("test"),
+        readEntries,
+      ),
+    }
+
+    const scan = await scanDataDirectory(project, {
+      isProcessAlive: onlyLivePid,
+      fileSystem,
+    })
+
+    const paths = scan.entries.map((entry) => entry.path)
+    expect(paths).not.toContain(".data/perf")
+    expect(paths).toContain(".data/test")
+  })
+
+  it("propagates any other filesystem error", async () => {
+    const project = await createProject()
+    const fileSystem: DataFileSystem = {
+      lstat: failWith(
+        "EACCES",
+        (path) => path.endsWith("perf"),
+        (path) => lstat(path),
+      ),
+      readdir: readEntries,
+    }
+
+    await expect(
+      scanDataDirectory(project, { fileSystem }),
+    ).rejects.toMatchObject({ code: "EACCES" })
   })
 })
 

@@ -15,6 +15,7 @@ import {
   scanDataDirectory,
   TEMPORARY_DATA_DIRECTORY,
   type DataEntry,
+  type DataRemoval,
   type DataScan,
 } from "./data-storage"
 import { canPromptPerson, color } from "./terminal"
@@ -191,7 +192,7 @@ interface CleanupPlan {
   nowMs: number
 }
 
-type RemovalFailures = Awaited<ReturnType<typeof removeDataEntries>>
+const EMPTY_REMOVAL: DataRemoval = { removed: [], skipped: [], failures: [] }
 
 /** Muestra el informe a una persona y, si se puede preguntar, pide confirmación antes de borrar. */
 async function presentPlan(
@@ -230,8 +231,7 @@ async function presentPlan(
 function printJson(
   plan: CleanupPlan,
   options: CleanOptions,
-  removed: DataEntry[],
-  failures: RemovalFailures,
+  { removed, skipped, failures }: DataRemoval,
 ) {
   const { scan, discardable, kept, limitMb, nowMs } = plan
   const describe = (entry: DataEntry) => ({
@@ -251,6 +251,10 @@ function printJson(
         discardable: discardable.map(describe),
         kept: kept.map(describe),
         removed: removed.map((entry) => entry.path),
+        skipped: skipped.map(({ entry, reason }) => ({
+          path: entry.path,
+          reason,
+        })),
         failures: failures.map((failure) => ({
           path: failure.entry.path,
           code: errorCode(failure.error),
@@ -268,8 +272,7 @@ function printJson(
 function printOutcome(
   decision: Decision,
   plan: CleanupPlan,
-  removed: DataEntry[],
-  failures: RemovalFailures,
+  { removed, skipped, failures }: DataRemoval,
 ) {
   if (removed.length > 0)
     console.log(
@@ -278,6 +281,8 @@ function printOutcome(
         "success",
       ),
     )
+  for (const { entry, reason } of skipped)
+    console.log(color(`↷ Se conserva ${entry.path}: ${reason}.`, "muted"))
   for (const failure of failures) {
     console.error(
       color(
@@ -345,18 +350,15 @@ async function main(argv: string[]) {
     console.error(color("Cancelado. No se borró nada.", "warning"))
     return EXIT.cancelled
   }
-  const failures =
+  const removal =
     decision === "remove"
-      ? await removeDataEntries(options.projectDirectory, plan.discardable)
-      : []
-  const failedPaths = new Set(failures.map((failure) => failure.entry.path))
-  const removed =
-    decision === "remove"
-      ? plan.discardable.filter((entry) => !failedPaths.has(entry.path))
-      : []
-  if (options.json) printJson(plan, options, removed, failures)
-  else printOutcome(decision, plan, removed, failures)
-  return failures.length === 0 ? EXIT.ok : EXIT.failed
+      ? await removeDataEntries(options.projectDirectory, plan.discardable, {
+          staleMs: hoursToMs(options.olderThanHours),
+        })
+      : EMPTY_REMOVAL
+  if (options.json) printJson(plan, options, removal)
+  else printOutcome(decision, plan, removal)
+  return removal.failures.length === 0 ? EXIT.ok : EXIT.failed
 }
 
 try {
