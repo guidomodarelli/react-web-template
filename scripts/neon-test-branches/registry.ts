@@ -1,4 +1,12 @@
-import { mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises"
+import {
+  mkdir,
+  open,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises"
 import { dirname } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { z } from "zod"
@@ -22,6 +30,11 @@ const registrySchema = z.object({
 /** Waits up to this long for another process to release the registry lock. */
 const DEFAULT_LOCK_TIMEOUT_MS = 10_000
 const DEFAULT_LOCK_RETRY_MS = 50
+/**
+ * A takeover marker older than this was left by a process that died inside the takeover itself, which only
+ * spans a read and a delete; it is cleared so the lock can still be recovered.
+ */
+const STALE_TAKEOVER_MS = 30_000
 
 /** Storage port for the local registry, so the command can run against a temporary file in tests. */
 export interface BranchRegistry {
@@ -47,13 +60,17 @@ function errorCode(error: unknown) {
   return error instanceof Error && "code" in error ? error.code : undefined
 }
 
-async function readLockOwner(lockPath: string) {
-  const content = await readFile(lockPath, "utf8").catch(() => "")
-  const pid = Number(content.trim())
+/** Raw content of the lock, or `undefined` when it does not exist or cannot be read. */
+async function readLockContent(lockPath: string) {
+  return readFile(lockPath, "utf8").catch(() => undefined)
+}
+
+function parseLockOwner(content: string | undefined) {
+  const pid = Number((content ?? "").trim())
   return Number.isSafeInteger(pid) && pid > 0 ? pid : undefined
 }
 
-/** Tries to create the lock file with this PID. Returns false when another process holds it. */
+/** Tries to create `lockPath` exclusively with this PID. Returns false when it already exists. */
 async function tryAcquireLock(lockPath: string) {
   try {
     const handle = await open(lockPath, "wx")
@@ -65,11 +82,44 @@ async function tryAcquireLock(lockPath: string) {
     return true
   } catch (error) {
     if (errorCode(error) === "EEXIST") return false
+    // On Windows, creating a file that another process is deleting right now fails with EPERM: retry like EEXIST.
+    if (process.platform === "win32" && errorCode(error) === "EPERM")
+      return false
     throw new UsageError(
       "registry_unwritable",
       `No se pudo crear el bloqueo del registro en ${lockPath}.`,
       { cause: error },
     )
+  }
+}
+
+async function clearStaleTakeover(takeoverPath: string) {
+  const stats = await stat(takeoverPath).catch(() => undefined)
+  if (stats && Date.now() - stats.mtimeMs > STALE_TAKEOVER_MS)
+    await rm(takeoverPath, { force: true })
+}
+
+/**
+ * Deletes an orphan lock only if it still has the content this process read. Recoveries are serialized through
+ * `<lock>.takeover`, created with `wx`: when two processes find the same orphan, the second one re-reads the lock
+ * after the first released the marker, sees the first one's live PID and leaves that lock alone.
+ * Returns whether the orphan was deleted.
+ */
+export async function removeOrphanLock(
+  lockPath: string,
+  observedContent: string,
+) {
+  const takeoverPath = `${lockPath}.takeover`
+  if (!(await tryAcquireLock(takeoverPath))) {
+    await clearStaleTakeover(takeoverPath)
+    return false
+  }
+  try {
+    if ((await readLockContent(lockPath)) !== observedContent) return false
+    await rm(lockPath, { force: true })
+    return true
+  } finally {
+    await rm(takeoverPath, { force: true })
   }
 }
 
@@ -89,11 +139,15 @@ async function withRegistryLock<Result>(
   await mkdir(dirname(lockPath), { recursive: true })
   const deadline = Date.now() + timeoutMs
   while (!(await tryAcquireLock(lockPath))) {
-    const owner = await readLockOwner(lockPath)
-    if (owner !== undefined && !processAlive(owner)) {
-      await rm(lockPath, { force: true })
+    const content = await readLockContent(lockPath)
+    const owner = parseLockOwner(content)
+    if (
+      content !== undefined &&
+      owner !== undefined &&
+      !processAlive(owner) &&
+      (await removeOrphanLock(lockPath, content))
+    )
       continue
-    }
     if (Date.now() >= deadline) {
       const ownerText = owner === undefined ? "" : ` (${String(owner)})`
       throw new UsageError(

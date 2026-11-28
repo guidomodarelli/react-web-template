@@ -20,7 +20,11 @@ import {
   NeonUnexpectedResponseError,
   type NeonBranchesApi,
 } from "./neon-api"
-import { createFileRegistry, type RegistryLockOptions } from "./registry"
+import {
+  createFileRegistry,
+  removeOrphanLock,
+  type RegistryLockOptions,
+} from "./registry"
 import { runTestBranchesCommand, type CommandTerminal } from "./run"
 
 const runCommand = promisify(execFile)
@@ -864,4 +868,63 @@ it("rechaza respuestas de rama y de borrado con formato inesperado", async () =>
   await expect(api.deleteBranch("br-x")).rejects.toBeInstanceOf(
     NeonUnexpectedResponseError,
   )
+})
+
+it("dos comandos que encuentran el mismo bloqueo huérfano no entran juntos", async () => {
+  const deadPid = 434_343
+  const directory = await mkdtemp(join(tmpdir(), "neon-orphan-lock-"))
+  cleanups.push(() => rm(directory, { recursive: true, force: true }))
+  const registryPath = join(directory, "neon-test-branches.json")
+  await writeFile(`${registryPath}.lock`, String(deadPid))
+  const registry = createFileRegistry(registryPath, {
+    isProcessAlive: (pid) => pid !== deadPid,
+    retryMs: 1,
+  })
+  let insideCount = 0
+  let maximumInside = 0
+  const yieldTurns = async () => {
+    for (let turn = 0; turn < 50; turn++)
+      await new Promise((resolveTurn) => setImmediate(resolveTurn))
+  }
+  const contend = (branchId: string) =>
+    registry.update(async (entries) => {
+      insideCount++
+      maximumInside = Math.max(maximumInside, insideCount)
+      await yieldTurns()
+      insideCount--
+      return [...entries, { ...registration(registeredBranch), id: branchId }]
+    })
+
+  const branchIds = Array.from(
+    { length: 12 },
+    (_, index) => `br-${String(index)}`,
+  )
+
+  await Promise.all(branchIds.map((branchId) => contend(branchId)))
+
+  expect(maximumInside).toBe(1)
+  expect((await registry.read()).map((entry) => entry.id).sort()).toEqual(
+    [...branchIds].sort(),
+  )
+})
+
+it("no borra un bloqueo vivo aunque otro proceso lo haya visto huérfano antes", async () => {
+  const deadPid = 434_343
+  const directory = await mkdtemp(join(tmpdir(), "neon-stale-view-"))
+  cleanups.push(() => rm(directory, { recursive: true, force: true }))
+  const registryPath = join(directory, "neon-test-branches.json")
+  const lockPath = `${registryPath}.lock`
+  await writeFile(lockPath, String(deadPid))
+  const registry = createFileRegistry(registryPath, {
+    isProcessAlive: (pid) => pid !== deadPid,
+  })
+  const observed: { removed?: boolean; lockOwner?: string } = {}
+
+  await registry.update(async (entries) => {
+    observed.removed = await removeOrphanLock(lockPath, String(deadPid))
+    observed.lockOwner = await readFile(lockPath, "utf8")
+    return entries
+  })
+
+  expect(observed).toEqual({ removed: false, lockOwner: String(process.pid) })
 })
