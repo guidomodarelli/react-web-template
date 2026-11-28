@@ -1,0 +1,35 @@
+#!/bin/sh
+# Valida el commit que se sube desde un checkout limpio. Se habilita con `bun install` (script prepare).
+set -eu
+
+head_commit=
+while read -r local_ref local_object remote_ref remote_object; do
+  case "$local_object" in
+    *[!0]*) ;;
+    *) continue ;; # Git sends an all-zero object ID when deleting a ref.
+  esac
+
+  if [ -z "$head_commit" ]; then
+    head_commit=$(git rev-parse --verify HEAD)
+  fi
+  if ! pushed_commit=$(git rev-parse --verify --quiet "${local_object}^{commit}") ||
+    [ "$pushed_commit" != "$head_commit" ]; then
+    printf '%s\n' "No se puede validar $local_ref desde este checkout. Abrí el commit que querés subir y volvé a ejecutar git push." >&2
+    exit 1
+  fi
+done
+
+[ -n "$head_commit" ] || exit 0
+
+check_checkout() {
+  current_commit=$(git rev-parse --verify HEAD) || return 1
+  changes=$(git status --porcelain --untracked-files=normal --ignore-submodules=none) || return 1
+  if [ "$current_commit" != "$head_commit" ] || [ -n "$changes" ]; then
+    printf '%s\n' 'El checkout cambió o tiene archivos sin commitear. Dejalo limpio en el commit que querés subir y volvé a ejecutar git push.' >&2
+    return 1
+  fi
+}
+
+check_checkout
+bun run check:pre-push
+check_checkout

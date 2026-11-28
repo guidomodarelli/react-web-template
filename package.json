@@ -14,7 +14,13 @@
     "setup:check": "bun scripts/check-cloudflare.ts",
     "dev:local": "portless run vite dev",
     "deploy:staging": "bun run deploy staging",
-    "deploy:production": "bun run deploy production"
+    "deploy:production": "bun run deploy production",
+    "prepare": "bun scripts/install-git-hooks.ts",
+    "check:pre-push": "bun scripts/check-pre-push.ts",
+    "data:clean": "bun scripts/data-clean.ts",
+    "db:branch:create": "bun scripts/neon-test-branches/cli.ts create",
+    "db:branch:register": "bun scripts/neon-test-branches/cli.ts register",
+    "db:branch:check": "bun scripts/neon-test-branches/cli.ts check"
   },
   "devDependencies": {
     "@babel/core": "8.1.3",
