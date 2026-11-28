@@ -1,3 +1,4 @@
+import { z } from "zod"
 import type { NeonBranch } from "./branch-rules"
 import { NEON_API_BASE_URL } from "./constants"
 
@@ -16,7 +17,7 @@ export interface NeonBranchesApi {
 
 /** Failure talking to Neon. It keeps the method, path, status and request id, never the key or the body. */
 export class NeonApiError extends Error {
-  readonly code = "neon_api_failed"
+  readonly code: string = "neon_api_failed"
   readonly operation: string
   readonly status: number | undefined
   readonly requestId: string | undefined
@@ -39,13 +40,53 @@ export class NeonApiError extends Error {
   }
 }
 
-interface BranchesPage {
-  branches?: NeonBranch[]
-  pagination?: { next?: string }
+/**
+ * Neon answered 2xx with a body that lacks the fields the command relies on. The command decides what to delete
+ * and what to forget from these answers, so an unexpected shape stops it instead of reading as «no branches».
+ */
+export class NeonUnexpectedResponseError extends NeonApiError {
+  override readonly code = "neon_unexpected_response"
+  constructor(operation: string, options?: ErrorOptions) {
+    super(operation, undefined, undefined, options)
+    this.name = "NeonUnexpectedResponseError"
+    this.message = `Neon respondió a ${operation} con un formato inesperado. No se cambió el registro.`
+  }
 }
 
-interface BranchResponse {
-  branch?: NeonBranch
+const branchSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  default: z.boolean(),
+  primary: z.boolean().optional(),
+  protected: z.boolean().optional(),
+  created_at: z.iso.datetime({ offset: true }),
+  expires_at: z.iso
+    .datetime({ offset: true })
+    .nullish()
+    .transform((value) => value ?? undefined),
+  parent_id: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? undefined),
+})
+
+const branchesPageSchema = z.object({
+  branches: z.array(branchSchema),
+  pagination: z.object({ next: z.string().optional() }).optional(),
+})
+
+const branchResponseSchema = z.object({ branch: branchSchema })
+
+/** Parses a Neon body with `schema`, or fails with the operation and the zod issues as the cause. */
+function parseResponse<Schema extends z.ZodType>(
+  schema: Schema,
+  body: unknown,
+  operation: string,
+): z.infer<Schema> {
+  const result = schema.safeParse(body)
+  if (!result.success)
+    throw new NeonUnexpectedResponseError(operation, { cause: result.error })
+  return result.data
 }
 
 /** Builds the authenticated request helper for the Neon API at `baseUrl`. */
@@ -104,17 +145,19 @@ export function createNeonBranchesApi(
           limit: String(BRANCHES_PAGE_LIMIT),
         })
         if (cursor) query.set("cursor", cursor)
-        const page = (await send(
-          "GET",
-          `${projectPath}?${query.toString()}`,
-        )) as BranchesPage | null
-        if (!page)
+        const body = await send("GET", `${projectPath}?${query.toString()}`)
+        if (body === null)
           throw new NeonApiError(
             `GET ${projectPath}`,
             HTTP_NOT_FOUND,
             undefined,
           )
-        const pageBranches = page.branches ?? []
+        const page = parseResponse(
+          branchesPageSchema,
+          body,
+          `GET ${projectPath}`,
+        )
+        const pageBranches = page.branches
         branches.push(...pageBranches)
         cursor =
           pageBranches.length === BRANCHES_PAGE_LIMIT
@@ -124,24 +167,34 @@ export function createNeonBranchesApi(
       return branches
     },
     async getBranch(branchId) {
-      const response = (await send(
-        "GET",
-        branchPath(branchId),
-      )) as BranchResponse | null
-      return response?.branch ?? null
+      const body = await send("GET", branchPath(branchId))
+      if (body === null) return null
+      return parseResponse(
+        branchResponseSchema,
+        body,
+        `GET ${branchPath(branchId)}`,
+      ).branch
     },
     async createBranch(name, expiresAt) {
-      const response = (await send("POST", projectPath, {
+      const body = await send("POST", projectPath, {
         branch: { name, expires_at: expiresAt },
         endpoints: [{ type: "read_write" }],
-      })) as BranchResponse | null
-      if (!response?.branch)
+      })
+      if (body === null)
         throw new NeonApiError(`POST ${projectPath}`, HTTP_NOT_FOUND, undefined)
-      return response.branch
+      return parseResponse(branchResponseSchema, body, `POST ${projectPath}`)
+        .branch
     },
     async deleteBranch(branchId) {
-      // A 404 means the branch is already gone, which is the outcome the caller wants.
-      await send("DELETE", branchPath(branchId))
+      // A 404 means the branch is already gone, which is the outcome the caller wants. Any other answer must
+      // describe the branch being deleted; the caller then waits until Neon no longer returns it.
+      const body = await send("DELETE", branchPath(branchId))
+      if (body !== null)
+        parseResponse(
+          branchResponseSchema,
+          body,
+          `DELETE ${branchPath(branchId)}`,
+        )
     },
   }
 }

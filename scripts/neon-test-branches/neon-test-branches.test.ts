@@ -17,6 +17,7 @@ import {
 import {
   createNeonBranchesApi,
   NeonApiError,
+  NeonUnexpectedResponseError,
   type NeonBranchesApi,
 } from "./neon-api"
 import { createFileRegistry, type RegistryLockOptions } from "./registry"
@@ -797,4 +798,70 @@ it("check rechaza ids sueltos antes de consultar o borrar en Neon", async () => 
   expect(exitCode).toBe(2)
   expect(JSON.parse(stdout.join("")).error.code).toBe("unexpected_operands")
   expect(neon.deletedIds).toEqual([])
+})
+
+/** Local Neon stand-in that answers 200 with `body` to every request. */
+async function unexpectedNeon(body: unknown) {
+  const server = createServer((_request, response) => {
+    response.setHeader("Content-Type", "application/json")
+    response.end(JSON.stringify(body))
+  })
+  await new Promise<void>((resolveListen, reject) => {
+    server.once("error", reject)
+    server.listen(0, "127.0.0.1", resolveListen)
+  })
+  cleanups.push(
+    () =>
+      new Promise<void>((resolveClose, reject) =>
+        server.close((error) => (error ? reject(error) : resolveClose())),
+      ),
+  )
+  const address = server.address()
+  if (!address || typeof address !== "object")
+    throw new Error("unexpectedNeon failed: the server has no TCP address")
+  return createNeonBranchesApi(
+    API_KEY,
+    PROJECT_ID,
+    `http://127.0.0.1:${String(address.port)}`,
+  )
+}
+
+it.each([
+  { label: "sin branches", body: {} },
+  { label: "una rama sin id", body: { branches: [{ name: "x" }] } },
+])(
+  "falla con código 3 y no poda el registro si Neon responde $label",
+  async ({ body }) => {
+    const { registry } = await setup([], [registration(registeredBranch)])
+    const api = await unexpectedNeon(body)
+    const { terminal, stdout } = createCapturingTerminal()
+
+    const exitCode = await runTestBranchesCommand(
+      ["check", "--delete", "--yes", "--json"],
+      {
+        connect: () => ({ api, projectId: PROJECT_ID }),
+        registry,
+        now: () => NOW,
+        terminal,
+        deletionWait: FAST_DELETION_WAIT,
+      },
+    )
+
+    expect(exitCode).toBe(3)
+    expect(JSON.parse(stdout.join("")).error.code).toBe(
+      "neon_unexpected_response",
+    )
+    expect(await registry.read()).toEqual([registration(registeredBranch)])
+  },
+)
+
+it("rechaza respuestas de rama y de borrado con formato inesperado", async () => {
+  const api = await unexpectedNeon({ ok: true })
+
+  await expect(api.getBranch("br-x")).rejects.toBeInstanceOf(
+    NeonUnexpectedResponseError,
+  )
+  await expect(api.deleteBranch("br-x")).rejects.toBeInstanceOf(
+    NeonUnexpectedResponseError,
+  )
 })
