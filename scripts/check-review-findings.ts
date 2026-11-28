@@ -6,13 +6,16 @@ import {
 } from "./lint/harness-rules.js"
 import { color, showProgress } from "./terminal"
 import {
+  DEFAULT_BASE_REF,
   describeProblem,
+  findPromotionRewrites,
   findRegistryProblems,
   findingFrequencies,
   HarnessError,
   findSampleProblems,
   lintWithHarness,
   pendingFindings,
+  readBaseRegistry,
   readRegistry,
   REVIEW_FINDINGS_REGISTRY,
   StaleSuppressionsError,
@@ -29,6 +32,9 @@ const raw: unknown = await readRegistry().catch((error: unknown) => {
   registryError = error.message
   return undefined
 })
+/** El registro de la rama base, para comprobar que ninguna fecha de promoción se movió; `undefined` sin Git o sin esa rama. */
+const baseRef = process.env.REVIEW_FINDINGS_BASE_REF ?? DEFAULT_BASE_REF
+const baseRegistry = await readBaseRegistry(baseRef)
 
 /** Busca los errores promovidos en todo el repositorio; los casos anteriores ya registrados no cuentan. */
 async function findPromotedErrors() {
@@ -51,9 +57,10 @@ const steps: { label: string; check: () => Promise<string[]> }[] = [
     check: async () =>
       registryError
         ? [registryError]
-        : (await findRegistryProblems(raw, { root, reviewRules })).map(
-            describeProblem,
-          ),
+        : [
+            ...(await findRegistryProblems(raw, { root, reviewRules })),
+            ...findPromotionRewrites(raw, baseRegistry),
+          ].map(describeProblem),
   },
   {
     label: "Probar que cada regla falla sin el arreglo",
@@ -97,12 +104,20 @@ for (const { id, pending } of pendingFindings(raw)) {
     color(`! [${id}] Sin verificación todavía: ${pending}`, "heading"),
   )
 }
-for (const { id, after } of findingFrequencies(raw).filter(
-  (frequency) => frequency.after > 0,
+for (const { id, uncovered } of findingFrequencies(raw).filter(
+  (frequency) => frequency.uncovered > 0,
 )) {
   console.log(
     color(
-      `! [${id}] Volvió a aparecer en ${after} revisión(es) después de su promoción: ampliá su verificación.`,
+      `! [${id}] Volvió a aparecer en ${uncovered} revisión(es) después de su última ampliación: ampliá su verificación y anotala en extendedAt.`,
+      "heading",
+    ),
+  )
+}
+if (baseRegistry === undefined) {
+  console.log(
+    color(
+      `! No se comparó promotedAt con ${baseRef}: falta esa rama o su registro.`,
       "heading",
     ),
   )
