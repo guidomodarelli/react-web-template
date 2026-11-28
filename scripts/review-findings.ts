@@ -236,6 +236,36 @@ export class StaleSuppressionsError extends Error {
   }
 }
 
+const STDERR_EXCERPT_LENGTH = 500
+
+/**
+ * `bun lint` terminó sin un reporte JSON, por ejemplo porque el Bun instalado no trae el linter. El mensaje nombra
+ * el comando, el código de salida y el comienzo de stderr para que se vea la causa sin volver a correrlo.
+ */
+export class LinterOutputError extends Error {
+  readonly code = "lint_output_not_json"
+  constructor({
+    command,
+    cwd,
+    exitCode,
+    stderr,
+    cause,
+  }: {
+    command: string
+    cwd: string
+    exitCode: number
+    stderr: string
+    cause: unknown
+  }) {
+    const excerpt = stderr.trim().slice(0, STDERR_EXCERPT_LENGTH) || "(vacío)"
+    super(
+      `ReviewFindings:lintWithHarness: \`${command}\` en ${cwd} salió con código ${exitCode} sin un reporte JSON. ` +
+        `Usá la versión de Bun de .bun-version, que incluye bun lint. stderr: ${excerpt}`,
+      { cause },
+    )
+  }
+}
+
 interface LintMessage {
   ruleId: string | null
   message: string
@@ -267,32 +297,51 @@ export async function lintWithHarness(
     cwd,
     windowsHide: true,
     maxBuffer: LINT_OUTPUT_LIMIT_BYTES,
-  }).catch((error: unknown) => {
-    if (
-      error &&
-      typeof error === "object" &&
-      "code" in error &&
-      error.code === 1 &&
-      "stdout" in error &&
-      typeof error.stdout === "string"
-    ) {
-      return { stdout: error.stdout }
-    }
-    if (
-      error &&
-      typeof error === "object" &&
-      "stderr" in error &&
-      typeof error.stderr === "string" &&
-      STALE_SUPPRESSIONS.test(error.stderr)
-    ) {
-      throw new StaleSuppressionsError({ cause: error })
-    }
-    throw new Error(
-      `No se pudo correr bun lint con ${HARNESS_LINT_CONFIG} en ${cwd}.`,
-      { cause: error },
-    )
   })
-  return JSON.parse(output.stdout) as LintFileResult[]
+    .then(({ stdout, stderr }) => ({ stdout, stderr, exitCode: 0 }))
+    .catch((error: unknown) => {
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === 1 &&
+        "stdout" in error &&
+        typeof error.stdout === "string"
+      ) {
+        return {
+          stdout: error.stdout,
+          stderr:
+            "stderr" in error && typeof error.stderr === "string"
+              ? error.stderr
+              : "",
+          exitCode: 1,
+        }
+      }
+      if (
+        error &&
+        typeof error === "object" &&
+        "stderr" in error &&
+        typeof error.stderr === "string" &&
+        STALE_SUPPRESSIONS.test(error.stderr)
+      ) {
+        throw new StaleSuppressionsError({ cause: error })
+      }
+      throw new Error(
+        `No se pudo correr bun lint con ${HARNESS_LINT_CONFIG} en ${cwd}.`,
+        { cause: error },
+      )
+    })
+  try {
+    return JSON.parse(output.stdout) as LintFileResult[]
+  } catch (error) {
+    throw new LinterOutputError({
+      command: ["bun", ...args].join(" "),
+      cwd,
+      exitCode: output.exitCode,
+      stderr: output.stderr,
+      cause: error,
+    })
+  }
 }
 
 /** Muestra de una regla: `violating` debe reportar `rule` y `compliant` no. */
