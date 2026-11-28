@@ -2,6 +2,8 @@
 // Cada hallazgo promovido a lint tiene su regla `review-findings/<id>` y su entrada en docs/review-findings.json;
 // scripts/check-review-findings.ts comprueba que ambos coincidan y que cada regla marque su muestra.
 
+import { createLayerBoundaries } from "./layer-boundaries.js"
+
 /** Nombre del plugin local: las reglas se activan como `review-findings/<id>`. */
 export const REVIEW_FINDINGS_PLUGIN = "review-findings"
 
@@ -54,9 +56,8 @@ const insideTestCallback = (node) => {
   return false
 }
 
-const BOUNDARY_RULE = "typescript/no-restricted-imports"
-// bun lint reporta la regla con el nombre de typescript-eslint.
-const REPORTED_BOUNDARY_RULE = "@typescript-eslint/no-restricted-imports"
+/** Nombre del plugin local de límites entre capas: las reglas se activan como `layer-boundaries/<id>`. */
+const LAYER_BOUNDARIES_PLUGIN = "layer-boundaries"
 
 /**
  * Arma el mensaje que lee quien corrige, persona o agente: qué falló, por qué importa y cómo arreglarlo.
@@ -189,140 +190,70 @@ const reviewFindingsConfig = REVIEW_FINDING_RULES.map((definition) => ({
 
 const PROVIDER_PACKAGES = [
   "drizzle-orm",
-  "drizzle-orm/*",
   "@neondatabase/*",
   "better-auth",
-  "better-auth/*",
   "files-sdk",
-  "files-sdk/*",
   "cloudflare:*",
 ]
 const FRAMEWORK_PACKAGES = ["@tanstack/*", "react", "react-dom"]
 const OUTER_LAYERS = ["adapters", "server", "routes", "components"]
-/** Importaciones de una capa, por el alias `@/` o por una ruta relativa. */
-const layerImports = (layers) =>
-  layers.flatMap((layer) => [
-    `@/${layer}`,
-    `@/${layer}/*`,
-    `**/${layer}`,
-    `**/${layer}/**`,
-  ])
-
-const domainPattern = {
-  group: [
-    ...layerImports(["application", ...OUTER_LAYERS]),
-    ...FRAMEWORK_PACKAGES,
-    ...PROVIDER_PACKAGES,
-  ],
-  message: agentMessage("domain-imports-outer-layer", {
-    what: "src/domain importa un caso de uso, un adaptador, el servidor, la interfaz o un framework.",
-    why: "las dependencias apuntan hacia el dominio (docs/architecture.md); si el dominio depende de afuera, no se puede probar ni reutilizar solo.",
-    fix: "mové la regla al dominio y recibí lo que venga de afuera como dato, o declará un puerto en src/application.",
-  }),
-}
-const applicationPattern = {
-  group: [...layerImports(OUTER_LAYERS), ...PROVIDER_PACKAGES],
-  message: agentMessage("application-imports-adapter", {
-    what: "un caso de uso importa un adaptador, el servidor, la interfaz o un proveedor concreto.",
-    why: "los casos de uso dependen de puertos; el adaptador concreto se elige en src/server al componer la solicitud.",
-    fix: "declará un puerto en src/application, implementalo en src/adapters/outbound y pasalo desde src/server.",
-  }),
-}
-const componentsPattern = {
-  group: layerImports(["server", "adapters"]),
-  allowTypeImports: true,
-  message: agentMessage("components-import-server", {
-    what: "un componente importa código del servidor o de un adaptador.",
-    why: "los componentes viajan al navegador y ese código usa secretos, bindings o proveedores del servidor.",
-    fix: "pedí los datos con una función de servidor o una ruta, y de esas capas importá solo tipos (`import type`).",
-  }),
-}
+const layers = (names) => names.map((name) => ({ kind: "layer", name }))
+const packages = (names) => names.map((name) => ({ kind: "package", name }))
 
 // Límites de docs/architecture.md, verificados desde el primer archivo de cada capa.
-const boundaryConfig = [
+const layerBoundaries = createLayerBoundaries(LAYER_BOUNDARIES_PLUGIN, [
   {
-    files: ["src/domain/**/*.{ts,tsx}"],
-    rules: { [BOUNDARY_RULE]: ["error", { patterns: [domainPattern] }] },
+    id: "domain-imports-outer-layer",
+    layer: "src/domain",
+    aliasPrefix: "@/",
+    allowTypeImports: false,
+    targets: [
+      ...layers(["application", ...OUTER_LAYERS]),
+      ...packages([...FRAMEWORK_PACKAGES, ...PROVIDER_PACKAGES]),
+    ],
+    message: agentMessage("domain-imports-outer-layer", {
+      what: "src/domain depende de {{source}}: un caso de uso, un adaptador, el servidor, la interfaz o un framework.",
+      why: "las dependencias apuntan hacia el dominio (docs/architecture.md); si el dominio depende de afuera, no se puede probar ni reutilizar solo.",
+      fix: "mové la regla al dominio y recibí lo que venga de afuera como dato, o declará un puerto en src/application.",
+    }),
   },
   {
-    files: ["src/application/**/*.{ts,tsx}"],
-    rules: { [BOUNDARY_RULE]: ["error", { patterns: [applicationPattern] }] },
+    id: "application-imports-adapter",
+    layer: "src/application",
+    aliasPrefix: "@/",
+    allowTypeImports: false,
+    targets: [...layers(OUTER_LAYERS), ...packages(PROVIDER_PACKAGES)],
+    message: agentMessage("application-imports-adapter", {
+      what: "un caso de uso depende de {{source}}: un adaptador, el servidor, la interfaz o un proveedor concreto.",
+      why: "los casos de uso dependen de puertos; el adaptador concreto se elige en src/server al componer la solicitud.",
+      fix: "declará un puerto en src/application, implementalo en src/adapters/outbound y pasalo desde src/server.",
+    }),
   },
   {
-    files: ["src/components/**/*.{ts,tsx}"],
-    rules: { [BOUNDARY_RULE]: ["error", { patterns: [componentsPattern] }] },
+    id: "components-import-server",
+    layer: "src/components",
+    aliasPrefix: "@/",
+    allowTypeImports: true,
+    targets: layers(["server", "adapters"]),
+    message: agentMessage("components-import-server", {
+      what: "un componente depende de {{source}}, código del servidor o de un adaptador.",
+      why: "los componentes viajan al navegador y ese código usa secretos, bindings o proveedores del servidor.",
+      fix: "pedí los datos con una función de servidor o una ruta, y de esas capas importá solo tipos (`import type`).",
+    }),
   },
-]
+])
 
 /**
  * Muestras de cada regla del harness: `violating` debe reportar `rule` y `compliant` no. Cubren los hallazgos de
  * revisión y los límites entre capas.
  */
 export const HARNESS_RULE_SAMPLES = [
+  ...layerBoundaries.samples,
   ...REVIEW_FINDING_RULES.map(({ id, sample }) => ({
     id,
     rule: `${REVIEW_FINDINGS_PLUGIN}/${id}`,
     ...sample,
   })),
-  {
-    id: "domain-imports-outer-layer",
-    rule: REPORTED_BOUNDARY_RULE,
-    file: "src/domain/sample.ts",
-    violating:
-      'import { database } from "../adapters/outbound/database"\nexport { database }\n',
-    compliant: 'import { total } from "./invoice"\nexport { total }\n',
-  },
-  {
-    id: "application-imports-adapter",
-    rule: REPORTED_BOUNDARY_RULE,
-    file: "src/application/sample.ts",
-    violating:
-      'import { drizzle } from "drizzle-orm/neon-http"\nexport { drizzle }\n',
-    compliant: 'import { total } from "../domain/invoice"\nexport { total }\n',
-  },
-  {
-    id: "components-import-server",
-    rule: REPORTED_BOUNDARY_RULE,
-    file: "src/components/sample.tsx",
-    violating:
-      'import { storage } from "@/server/storage"\nexport { storage }\n',
-    compliant:
-      'import type { Storage } from "@/server/storage"\nexport type { Storage }\n',
-  },
-  // La raíz de la capa (un barrel o su index) también es la capa: sin estas muestras, un patrón que exige `/`
-  // después del nombre la dejaba pasar (hallazgo `layer-boundary-root-bypass`).
-  {
-    id: "components-import-server-root",
-    rule: REPORTED_BOUNDARY_RULE,
-    file: "src/components/sample.tsx",
-    violating: 'import { storage } from "@/server"\nexport { storage }\n',
-    compliant:
-      'import type { Storage } from "@/server"\nexport type { Storage }\n',
-  },
-  {
-    id: "domain-imports-outer-layer-root",
-    rule: REPORTED_BOUNDARY_RULE,
-    file: "src/domain/sample.ts",
-    violating: 'import { database } from "../adapters"\nexport { database }\n',
-    compliant: 'import { total } from "./invoice"\nexport { total }\n',
-  },
-  // Un módulo .tsx de una capa también es la capa (hallazgo `layer-boundary-extension-gap`).
-  {
-    id: "domain-imports-outer-layer-tsx",
-    rule: REPORTED_BOUNDARY_RULE,
-    file: "src/domain/sample.tsx",
-    violating:
-      'import { database } from "../adapters/outbound/database"\nexport { database }\n',
-    compliant: 'import { total } from "./invoice"\nexport { total }\n',
-  },
-  {
-    id: "application-imports-adapter-tsx",
-    rule: REPORTED_BOUNDARY_RULE,
-    file: "src/application/sample.tsx",
-    violating:
-      'import { drizzle } from "drizzle-orm/neon-http"\nexport { drizzle }\n',
-    compliant: 'import { total } from "../domain/invoice"\nexport { total }\n',
-  },
   // Las pruebas con modificadores encadenados o condicionales también son pruebas (hallazgo `test-call-forms-gap`).
   {
     id: "test-body-logic-chained",
@@ -354,4 +285,7 @@ export const HARNESS_RULE_SAMPLES = [
 ]
 
 /** Configuración que suma eslint.config.js y que corre sola en CI (scripts/check-review-findings.ts). */
-export const harnessLintConfig = [...reviewFindingsConfig, ...boundaryConfig]
+export const harnessLintConfig = [
+  ...reviewFindingsConfig,
+  ...layerBoundaries.config,
+]

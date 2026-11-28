@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises"
 import { relative } from "node:path"
 import {
   HARNESS_RULE_SAMPLES,
@@ -10,9 +9,11 @@ import {
   describeProblem,
   findRegistryProblems,
   findingFrequencies,
+  HarnessError,
   findSampleProblems,
   lintWithHarness,
   pendingFindings,
+  readRegistry,
   REVIEW_FINDINGS_REGISTRY,
   StaleSuppressionsError,
 } from "./review-findings"
@@ -21,9 +22,13 @@ const root = process.cwd()
 const reviewRules = REVIEW_FINDING_RULES.map(
   ({ id }) => `${REVIEW_FINDINGS_PLUGIN}/${id}`,
 )
-const raw: unknown = JSON.parse(
-  await readFile(REVIEW_FINDINGS_REGISTRY, "utf8"),
-)
+/** Por qué no se pudo leer el registro; el primer paso lo informa como su problema. */
+let registryError: string | undefined
+const raw: unknown = await readRegistry().catch((error: unknown) => {
+  if (!(error instanceof HarnessError)) throw error
+  registryError = error.message
+  return undefined
+})
 
 /** Busca los errores promovidos en todo el repositorio; los casos anteriores ya registrados no cuentan. */
 async function findPromotedErrors() {
@@ -44,9 +49,11 @@ const steps: { label: string; check: () => Promise<string[]> }[] = [
   {
     label: "Revisar que cada hallazgo apunte a una verificación",
     check: async () =>
-      (await findRegistryProblems(raw, { root, reviewRules })).map(
-        describeProblem,
-      ),
+      registryError
+        ? [registryError]
+        : (await findRegistryProblems(raw, { root, reviewRules })).map(
+            describeProblem,
+          ),
   },
   {
     label: "Probar que cada regla falla sin el arreglo",
@@ -68,6 +75,10 @@ for (const [index, { label, check }] of steps.entries()) {
   let problems: string[]
   try {
     problems = await check()
+  } catch (error) {
+    // Una falla del propio control se informa como un problema más, con su qué, por qué y cómo.
+    if (!(error instanceof HarnessError)) throw error
+    problems = [error.message]
   } finally {
     process.off("SIGINT", stopProgress)
     stopProgress()

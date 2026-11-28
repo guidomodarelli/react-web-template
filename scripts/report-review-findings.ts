@@ -1,7 +1,11 @@
-import { readFile } from "node:fs/promises"
 import { parseArgs } from "node:util"
 import { color } from "./terminal"
-import { findingFrequencies, REVIEW_FINDINGS_REGISTRY } from "./review-findings"
+import {
+  findingFrequencies,
+  HarnessError,
+  readRegistry,
+  REVIEW_FINDINGS_REGISTRY,
+} from "./review-findings"
 
 // Compara cuántas veces apareció cada tipo de error en revisiones antes y después de convertirlo en verificación.
 const PROMOTED_HEADER = "Promovido"
@@ -13,16 +17,22 @@ const INSTANT_WIDTH = "2026-11-28T16:03:06Z".length
 const { values } = parseArgs({
   options: { json: { type: "boolean", default: false } },
 })
-const frequencies = findingFrequencies(
-  JSON.parse(await readFile(REVIEW_FINDINGS_REGISTRY, "utf8")),
-)
+/** Por qué no se pudo leer el registro, para informarlo en lugar de la tabla. */
+let registryError: string | undefined
+const registry: unknown = await readRegistry().catch((error: unknown) => {
+  if (!(error instanceof HarnessError)) throw error
+  registryError = error.message
+  return undefined
+})
+const frequencies = findingFrequencies(registry)
 
 if (values.json) {
   console.log(JSON.stringify(frequencies, null, 2))
 } else if (!frequencies.length) {
   console.error(
     color(
-      `✗ ${REVIEW_FINDINGS_REGISTRY} no tiene el formato esperado. Corré bun run check:review-findings para ver el motivo.`,
+      registryError ??
+        `ERROR: ${REVIEW_FINDINGS_REGISTRY} no tiene el formato esperado. POR QUÉ: sin un registro válido no hay frecuencias que comparar. CÓMO: corré bun run check:review-findings para ver el motivo.`,
       "error",
     ),
   )

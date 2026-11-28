@@ -55,6 +55,68 @@ const registrySchema = z.object({
   ),
 })
 
+/**
+ * Arma el mensaje de una falla del propio control, en el mismo formato que los problemas que reporta: qué falló,
+ * por qué importa y cómo corregirlo.
+ */
+export function harnessMessage({
+  what,
+  why,
+  fix,
+}: {
+  what: string
+  why: string
+  fix: string
+}) {
+  return `ERROR: ${what} POR QUÉ: ${why} CÓMO: ${fix}`
+}
+
+/** Falla del propio control de hallazgos, con un código estable y el error original como causa. */
+export class HarnessError extends Error {
+  readonly code: string
+  constructor(
+    code: string,
+    message: { what: string; why: string; fix: string },
+    options?: { cause: unknown },
+  ) {
+    super(harnessMessage(message), options)
+    this.code = code
+  }
+}
+
+/** Lee y parsea el registro de hallazgos; un archivo que falta o no es JSON es una falla del control. */
+export async function readRegistry(
+  registryPath = REVIEW_FINDINGS_REGISTRY,
+): Promise<unknown> {
+  let content: string
+  try {
+    content = await readFile(registryPath, "utf8")
+  } catch (error) {
+    throw new HarnessError(
+      "registry_unreadable",
+      {
+        what: `no se pudo leer ${registryPath}.`,
+        why: "sin el registro no se sabe qué tipos de error ya tienen verificación.",
+        fix: "corré el control desde la raíz del repositorio o restaurá el archivo.",
+      },
+      { cause: error },
+    )
+  }
+  try {
+    return JSON.parse(content) as unknown
+  } catch (error) {
+    throw new HarnessError(
+      "registry_not_json",
+      {
+        what: `${registryPath} no es JSON válido (${error instanceof Error ? error.message : String(error)}).`,
+        why: "con un registro que no se puede leer el control no comprueba ninguna verificación.",
+        fix: "corregí la sintaxis del archivo, por ejemplo una coma o una comilla de más.",
+      },
+      { cause: error },
+    )
+  }
+}
+
 /** Un problema del registro, con lo que hace falta para corregirlo sin leer el código del control. */
 export interface RegistryProblem {
   findingId: string
@@ -129,9 +191,15 @@ async function readVerificationFile(
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT")
       return undefined
-    throw new Error(`No se pudo leer ${file} del hallazgo ${findingId}.`, {
-      cause: error,
-    })
+    throw new HarnessError(
+      "verification_unreadable",
+      {
+        what: `no se pudo leer ${file}, la verificación del hallazgo ${findingId}.`,
+        why: "sin leer el archivo no se puede confirmar que la prueba registrada siga existiendo.",
+        fix: "revisá los permisos del archivo o si otro proceso lo tiene bloqueado, y volvé a correr el control.",
+      },
+      { cause: error },
+    )
   }
 }
 
@@ -302,8 +370,7 @@ const STDERR_EXCERPT_LENGTH = 500
  * `bun lint` terminó sin un reporte JSON, por ejemplo porque el Bun instalado no trae el linter. El mensaje nombra
  * el comando, el código de salida y el comienzo de stderr para que se vea la causa sin volver a correrlo.
  */
-export class LinterOutputError extends Error {
-  readonly code = "lint_output_not_json"
+export class LinterOutputError extends HarnessError {
   constructor({
     command,
     cwd,
@@ -319,8 +386,12 @@ export class LinterOutputError extends Error {
   }) {
     const excerpt = stderr.trim().slice(0, STDERR_EXCERPT_LENGTH) || "(vacío)"
     super(
-      `ReviewFindings:lintWithHarness: \`${command}\` en ${cwd} salió con código ${exitCode} sin un reporte JSON. ` +
-        `Usá la versión de Bun de .bun-version, que incluye bun lint. stderr: ${excerpt}`,
+      "lint_output_not_json",
+      {
+        what: `\`${command}\` en ${cwd} salió con código ${String(exitCode)} sin un reporte JSON (stderr: ${excerpt}).`,
+        why: "sin el reporte del linter no se sabe si las reglas promovidas encontraron errores.",
+        fix: "usá la versión de Bun de .bun-version, que incluye bun lint, y corré el comando a mano para ver su salida.",
+      },
       { cause },
     )
   }
@@ -386,8 +457,13 @@ export async function lintWithHarness(
       ) {
         throw new StaleSuppressionsError({ cause: error })
       }
-      throw new Error(
-        `No se pudo correr bun lint con ${HARNESS_LINT_CONFIG} en ${cwd}.`,
+      throw new HarnessError(
+        "lint_not_started",
+        {
+          what: `no se pudo correr \`bun ${args.join(" ")}\` en ${cwd} (${error instanceof Error ? error.message : String(error)}).`,
+          why: "sin el linter no se pueden probar las reglas promovidas ni buscar sus errores.",
+          fix: "instalá la versión de Bun de .bun-version, comprobá que el directorio exista y volvé a correr el control.",
+        },
         { cause: error },
       )
     })
@@ -494,10 +570,8 @@ export async function findSampleProblems(
             )
           }),
         )
-        const report = await lintWithHarness(
-          variantRoot,
-          samples.map(samplePath),
-        )
+        // The whole variant directory: one path per sample would pass the command-line limit of Windows.
+        const report = await lintWithHarness(variantRoot, ["."])
         /** The messages lint reported for the sample's own file. */
         return (sample: HarnessRuleSample) =>
           report

@@ -4,6 +4,10 @@ import { join } from "node:path"
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import {
   describeProblem,
+  HarnessError,
+  LinterOutputError,
+  lintWithHarness,
+  readRegistry,
   findingFrequencies,
   findRegistryProblems,
   findSampleProblems,
@@ -388,4 +392,49 @@ describe("ubicación de las muestras", () => {
   it("crea las muestras en .data/tmp del proyecto y las borra al terminar", () => {
     expect(leftovers).toEqual([])
   })
+})
+
+const HARNESS_FORMAT = /^ERROR: .+ POR QUÉ: .+ CÓMO: .+/su
+
+it("informa con qué, por qué y cómo un registro que no existe o no es JSON", async () => {
+  const brokenRegistry = join(root, "review-findings.json")
+  await writeFile(brokenRegistry, '{ "findings": [ }')
+
+  const missing = await readRegistry(join(root, "missing.json")).catch(
+    (error: unknown) => error,
+  )
+  const broken = await readRegistry(brokenRegistry).catch(
+    (error: unknown) => error,
+  )
+
+  expect(missing).toBeInstanceOf(HarnessError)
+  expect(missing).toMatchObject({
+    code: "registry_unreadable",
+    message: expect.stringMatching(HARNESS_FORMAT),
+  })
+  expect(broken).toMatchObject({
+    code: "registry_not_json",
+    message: expect.stringMatching(HARNESS_FORMAT),
+  })
+})
+
+it("informa con qué, por qué y cómo un linter que no arranca o no devuelve JSON", async () => {
+  const notStarted = await lintWithHarness(join(root, "missing-directory"), [
+    ".",
+  ]).catch((error: unknown) => error)
+  const noReport = new LinterOutputError({
+    command: "bun lint -f json .",
+    cwd: root,
+    exitCode: 1,
+    stderr: "error: unknown command lint",
+    cause: new SyntaxError("Unexpected end of JSON input"),
+  })
+
+  expect(notStarted).toMatchObject({
+    code: "lint_not_started",
+    message: expect.stringMatching(HARNESS_FORMAT),
+  })
+  expect(noReport.message).toMatch(HARNESS_FORMAT)
+  expect(noReport.message).toContain("`bun lint -f json .`")
+  expect(noReport.message).toContain("error: unknown command lint")
 })

@@ -43,7 +43,7 @@
 - Usá Drizzle ORM con Neon Postgres para persistencia relacional y Drizzle Kit para migraciones.
 - Definí si cada recurso es global, privado por usuario o compartido por tenant. Aplicá el alcance autorizado en repositorios, almacenamiento y caché. Validá membresía y permisos en el servidor.
 - Imponé invariantes, no implementaciones: una regla o una verificación automática exige un resultado observable (los datos externos se validan en el borde, una capa no importa a otra, un cambio entre capas tiene su e2e) y deja libre cómo lograrlo. No fijes una librería, un patrón ni una forma de escribir el código que el proyecto no haya decidido ya.
-- El lint verifica los límites de la arquitectura desde el primer archivo de cada capa (`scripts/lint/harness-rules.js`): `src/domain` no importa casos de uso, adaptadores, servidor, interfaz ni frameworks; `src/application` no importa adaptadores ni proveedores concretos; `src/components` toma de `src/server` y `src/adapters` solo tipos. Si un cambio necesita cruzar un límite, acordalo antes de relajar la regla.
+- El lint verifica los límites de la arquitectura desde el primer archivo de cada capa (`scripts/lint/layer-boundaries.js`), con `import`, `export … from`, `import()` y `require()`, rutas relativas desde cualquier carpeta y paquetes con sus subpaths: `src/domain` no importa casos de uso, adaptadores, servidor, interfaz ni frameworks; `src/application` no importa adaptadores ni proveedores concretos; `src/components` toma de `src/server` y `src/adapters` solo tipos. Si un cambio necesita cruzar un límite, acordalo antes de relajar la regla.
 
 ## Datos locales en `.data`
 
