@@ -16,6 +16,19 @@ export interface CommandDependencies {
   registry: BranchRegistry
   now(): Date
   terminal: CommandTerminal
+  /** How long `check --delete` waits for Neon to finish each deletion. Tests shorten it. */
+  deletionWait?: DeletionWait
+}
+
+/** Neon deletes branches asynchronously: the command polls until the branch is gone or the attempts run out. */
+export interface DeletionWait {
+  attempts: number
+  intervalMs: number
+}
+
+export const DEFAULT_DELETION_WAIT: DeletionWait = {
+  attempts: 30,
+  intervalMs: 2000,
 }
 
 /** Output mode chosen by `--json`: one document on stdout, or lines for people. */

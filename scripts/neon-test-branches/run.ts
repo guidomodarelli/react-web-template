@@ -120,6 +120,12 @@ export async function runTestBranchesCommand(
         { ttl: values.ttl, reason: values.reason ?? "", mode },
         dependencies,
       )
+    // A bare id would be ignored and `--delete --yes` would then delete every eligible branch.
+    if (operands.length > 0)
+      throw new UsageError(
+        "unexpected_operands",
+        `check no recibe ids sueltos (recibí «${echoInput(operands.join(" "))}»). Para borrar una rama usá --delete --branch <id>.`,
+      )
     if (values.branch && !values.delete)
       throw new UsageError(
         "branch_without_delete",

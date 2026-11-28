@@ -1,14 +1,19 @@
+import { setTimeout as delay } from "node:timers/promises"
 import {
   findDeletedRegistrations,
   findLeftoverBranches,
+  orderLeavesFirst,
   selectBranchesToDelete,
   UsageError,
   type LeftoverBranch,
+  type NeonBranch,
 } from "./branch-rules"
 import {
   CancelledError,
+  DEFAULT_DELETION_WAIT,
   withProgress,
   type CommandDependencies,
+  type DeletionWait,
   type OutputMode,
 } from "./command-context"
 import { CHECK_COMMAND, EXIT_CODE } from "./constants"
@@ -32,6 +37,11 @@ export interface CheckOptions {
   mode: OutputMode
 }
 
+interface DeletionOutcome {
+  deleted: CheckReport["deleted"]
+  pending: CheckReport["pending"]
+}
+
 /** Lists the test branches still alive in Neon and, with `--delete`, deletes them. Exit 1 while any remains. */
 export async function checkTestBranches(
   options: CheckOptions,
@@ -41,7 +51,10 @@ export async function checkTestBranches(
   const printer = createPrinter(terminal.colors)
   const totalSteps = options.deleteBranches ? DELETE_STEP : COMPARE_STEP
   const { api, projectId } = dependencies.connect()
-  const entries = await registry.read()
+  // The registry may hold branches of other Neon projects; only this project's entries are compared and pruned.
+  const entries = (await registry.read()).filter(
+    (entry) => entry.projectId === projectId,
+  )
   if (options.mode === "human") terminal.err(printer.header())
   const queryLabel = printer.step(
     QUERY_STEP,
@@ -61,13 +74,21 @@ export async function checkTestBranches(
     )
   const forgotten = findDeletedRegistrations(branches, entries)
   const found = findLeftoverBranches(branches, entries)
-  const deleted = options.deleteBranches
-    ? await deleteLeftovers({ leftovers: found, api }, options, dependencies)
-    : []
+  const { deleted, pending }: DeletionOutcome = options.deleteBranches
+    ? await deleteLeftovers(
+        { leftovers: found, branches, api },
+        options,
+        dependencies,
+      )
+    : { deleted: [], pending: [] }
 
   const goneIds = new Set([...forgotten, ...deleted].map((branch) => branch.id))
   if (goneIds.size > 0)
-    await registry.write(entries.filter((entry) => !goneIds.has(entry.id)))
+    await registry.update((current) =>
+      current.filter(
+        (entry) => entry.projectId !== projectId || !goneIds.has(entry.id),
+      ),
+    )
   const leftovers = found.filter((leftover) => !goneIds.has(leftover.branch.id))
   const now = dependencies.now()
   const report: CheckReport = {
@@ -76,6 +97,7 @@ export async function checkTestBranches(
     projectId,
     leftovers: describeLeftovers(leftovers, now),
     deleted,
+    pending,
     forgotten: forgotten.map(({ id, name }) => ({ id, name })),
   }
   if (options.mode === "json") terminal.out(JSON.stringify(report))
@@ -85,36 +107,63 @@ export async function checkTestBranches(
 
 interface DeletionTarget {
   leftovers: readonly LeftoverBranch[]
+  branches: readonly NeonBranch[]
   api: NeonBranchesApi
 }
 
+/** Polls Neon until the branch no longer exists. Returns false if it is still there after every attempt. */
+async function waitUntilDeleted(
+  api: NeonBranchesApi,
+  branchId: string,
+  { attempts, intervalMs }: DeletionWait,
+) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    if ((await api.getBranch(branchId)) === null) return true
+    await delay(intervalMs)
+  }
+  return (await api.getBranch(branchId)) === null
+}
+
 async function deleteLeftovers(
-  { leftovers, api }: DeletionTarget,
+  { leftovers, branches, api }: DeletionTarget,
   options: CheckOptions,
   dependencies: CommandDependencies,
-) {
+): Promise<DeletionOutcome> {
   const { terminal } = dependencies
   const printer = createPrinter(terminal.colors)
-  const selected = selectBranchesToDelete(leftovers, options.requestedIds)
+  const selected = orderLeavesFirst(
+    selectBranchesToDelete(leftovers, options.requestedIds),
+    branches,
+  )
   if (selected.length > 0 && !options.confirmed)
     await confirmDeletion(selected, options, dependencies)
-  const deleted: CheckReport["deleted"] = []
+  const outcome: DeletionOutcome = { deleted: [], pending: [] }
+  const wait = dependencies.deletionWait ?? DEFAULT_DELETION_WAIT
   for (const [index, { branch }] of selected.entries()) {
     const label = printer.step(
       DELETE_STEP,
       DELETE_STEP,
       `Borrar ${branch.name} (${index + 1}/${selected.length})`,
     )
-    await withProgress(terminal, options.mode, label, () =>
-      api.deleteBranch(branch.id),
-    )
-    deleted.push({ id: branch.id, name: branch.name })
+    // Neon answers the DELETE before the branch is gone, so the registry keeps it until Neon confirms the absence.
+    const gone = await withProgress(terminal, options.mode, label, async () => {
+      await api.deleteBranch(branch.id)
+      return waitUntilDeleted(api, branch.id, wait)
+    })
+    const summary = { id: branch.id, name: branch.name }
+    if (gone) outcome.deleted.push(summary)
+    else outcome.pending.push(summary)
     if (options.mode === "human")
       terminal.err(
-        printer.status("done", `${branch.name} (${branch.id}) borrada.`),
+        gone
+          ? printer.status("done", `${branch.name} (${branch.id}) borrada.`)
+          : printer.status(
+              "warning",
+              `Neon todavía está borrando ${branch.name} (${branch.id}). Volvé a correr ${CHECK_COMMAND}.`,
+            ),
       )
   }
-  return deleted
+  return outcome
 }
 
 async function confirmDeletion(

@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { execFile } from "node:child_process"
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { createServer } from "node:http"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 import { afterEach, expect, it } from "vitest"
@@ -19,7 +19,7 @@ import {
   NeonApiError,
   type NeonBranchesApi,
 } from "./neon-api"
-import { createFileRegistry } from "./registry"
+import { createFileRegistry, type RegistryLockOptions } from "./registry"
 import { runTestBranchesCommand, type CommandTerminal } from "./run"
 
 const runCommand = promisify(execFile)
@@ -31,6 +31,7 @@ afterEach(async () => {
 const PROJECT_ID = "proyecto-ensayo-123"
 const API_KEY = "clave-sintetica-que-no-debe-aparecer"
 const NOW = new Date("2026-11-28T15:30:00Z")
+const FAST_DELETION_WAIT = { attempts: 3, intervalMs: 1 }
 const ANSI_PATTERN = /\u001b\[[0-9;?]*[A-Za-z]/g
 
 const productionBranch: NeonBranch = {
@@ -63,26 +64,45 @@ const prefixedBranch: NeonBranch = {
 
 function registration(
   branch: NeonBranch,
-  expiresAt = "2026-11-28T17:00:00Z",
+  projectId = PROJECT_ID,
 ): RegisteredBranch {
   return {
     id: branch.id,
     name: branch.name,
-    projectId: PROJECT_ID,
+    projectId,
     reason: "ensayo",
     registeredAt: branch.created_at,
-    expiresAt,
+    deadlineAt: "2026-11-28T17:00:00Z",
   }
 }
 
-/** In-memory Neon port that records every deletion and creation. */
-function createInMemoryNeon(initialBranches: NeonBranch[]) {
+/**
+ * In-memory Neon port that records every deletion and creation. Like Neon, a deleted branch stays visible
+ * for `deletionLookups` more reads before it disappears.
+ */
+function createInMemoryNeon(
+  initialBranches: NeonBranch[],
+  deletionLookups = 0,
+) {
   const branches = [...initialBranches]
   const deletedIds: string[] = []
+  const remainingLookups = new Map<string, number>()
+  const removeBranch = (branchId: string) =>
+    branches.splice(
+      branches.findIndex((branch) => branch.id === branchId),
+      1,
+    )
   const api: NeonBranchesApi = {
     listBranches: async () => [...branches],
-    getBranch: async (branchId) =>
-      branches.find((branch) => branch.id === branchId) ?? null,
+    getBranch: async (branchId) => {
+      const remaining = remainingLookups.get(branchId)
+      if (remaining === 0) {
+        remainingLookups.delete(branchId)
+        removeBranch(branchId)
+      } else if (remaining !== undefined)
+        remainingLookups.set(branchId, remaining - 1)
+      return branches.find((branch) => branch.id === branchId) ?? null
+    },
     createBranch: async (name, expiresAt) => {
       const branch = {
         id: "br-nueva-9",
@@ -96,10 +116,8 @@ function createInMemoryNeon(initialBranches: NeonBranch[]) {
     },
     deleteBranch: async (branchId) => {
       deletedIds.push(branchId)
-      branches.splice(
-        branches.findIndex((branch) => branch.id === branchId),
-        1,
-      )
+      if (deletionLookups === 0) removeBranch(branchId)
+      else remainingLookups.set(branchId, deletionLookups)
     },
   }
   return { api, branches, deletedIds }
@@ -130,22 +148,29 @@ function createCapturingTerminal(
   return { terminal, stdout, stderr, questions }
 }
 
+interface SetupOptions {
+  deletionLookups?: number
+  lockOptions?: RegistryLockOptions
+}
+
 async function setup(
   branches: NeonBranch[],
   registered: RegisteredBranch[] = [],
+  { deletionLookups = 0, lockOptions = {} }: SetupOptions = {},
 ) {
   const directory = await mkdtemp(join(tmpdir(), "neon-branches-"))
   cleanups.push(() => rm(directory, { recursive: true, force: true }))
   const registryPath = join(directory, ".data", "neon-test-branches.json")
-  const registry = createFileRegistry(registryPath)
-  if (registered.length > 0) await registry.write(registered)
-  const neon = createInMemoryNeon(branches)
+  const registry = createFileRegistry(registryPath, lockOptions)
+  if (registered.length > 0) await registry.update(() => registered)
+  const neon = createInMemoryNeon(branches, deletionLookups)
   const run = (argv: string[], terminal: CommandTerminal) =>
     runTestBranchesCommand(argv, {
       connect: () => ({ api: neon.api, projectId: PROJECT_ID }),
       registry,
       now: () => NOW,
       terminal,
+      deletionWait: FAST_DELETION_WAIT,
     })
   return { neon, registry, registryPath, run, directory }
 }
@@ -181,6 +206,7 @@ it("sin ramas de prueba termina bien y no lista la principal ni ramas ajenas", a
     projectId: PROJECT_ID,
     leftovers: [],
     deleted: [],
+    pending: [],
     forgotten: [],
   })
 })
@@ -204,8 +230,10 @@ it("falla con las ramas registradas o con prefijo y da el comando para borrarlas
       source: "registered",
       createdAt: "2026-11-28T13:00:00Z",
       ageMinutes: 150,
-      expiresAt: "2026-11-28T17:00:00Z",
+      expiresAt: null,
       expired: false,
+      deadlineAt: "2026-11-28T17:00:00Z",
+      pastDeadline: false,
       deleteCommand:
         "bun run db:branch:check --delete --branch br-registrada-3 --yes",
     },
@@ -217,6 +245,8 @@ it("falla con las ramas registradas o con prefijo y da el comando para borrarlas
       ageMinutes: 90,
       expiresAt: "2026-11-28T15:00:00Z",
       expired: true,
+      deadlineAt: null,
+      pastDeadline: false,
       deleteCommand:
         "bun run db:branch:check --delete --branch br-prefijo-4 --yes",
     },
@@ -387,7 +417,7 @@ it("crea la rama con vencimiento, la registra y dice cómo borrarla", async () =
       projectId: PROJECT_ID,
       reason: "migración pagos",
       registeredAt: "2026-11-28T15:30:00.000Z",
-      expiresAt: "2026-11-28T17:30:00.000Z",
+      deadlineAt: "2026-11-28T17:30:00.000Z",
     },
   ])
   expect(stdout.at(-1)).toBe(
@@ -600,4 +630,171 @@ it("el comando real muestra la ayuda y pide la configuración sin colgarse", asy
   await expect(
     readFile(join(directory, ".data", "neon-test-branches.json")),
   ).rejects.toMatchObject({ code: "ENOENT" })
+})
+
+it("conserva en el registro las ramas de otros proyectos de Neon", async () => {
+  const otherProjectBranch = registration(
+    { ...registeredBranch, id: "br-otro-proyecto-7" },
+    "otro-proyecto",
+  )
+  const { run, registry } = await setup(
+    [productionBranch],
+    [registration(registeredBranch), otherProjectBranch],
+  )
+  const { terminal, stdout } = createCapturingTerminal()
+
+  const exitCode = await run(["check", "--json"], terminal)
+
+  expect(exitCode).toBe(0)
+  expect(JSON.parse(stdout.join("")).forgotten).toEqual([
+    { id: "br-registrada-3", name: "migracion-a-mano" },
+  ])
+  expect(await registry.read()).toEqual([otherProjectBranch])
+})
+
+it("no pierde registros cuando varios comandos escriben a la vez", async () => {
+  const secondBranch = { ...registeredBranch, id: "br-registrada-8" }
+  const { run, registry } = await setup([registeredBranch, secondBranch])
+
+  const exitCodes = await Promise.all(
+    [registeredBranch, secondBranch].map((branch) =>
+      run(
+        ["register", branch.id, "--json"],
+        createCapturingTerminal().terminal,
+      ),
+    ),
+  )
+
+  expect(exitCodes).toEqual([0, 0])
+  expect((await registry.read()).map((entry) => entry.id).sort()).toEqual([
+    "br-registrada-3",
+    "br-registrada-8",
+  ])
+})
+
+it("toma el bloqueo de un proceso que terminó y espera al de uno vivo", async () => {
+  const deadOwner = await setup([registeredBranch], [], {
+    lockOptions: { isProcessAlive: () => false },
+  })
+  const liveOwner = await setup([registeredBranch], [], {
+    lockOptions: { isProcessAlive: () => true, timeoutMs: 20, retryMs: 1 },
+  })
+  await mkdir(dirname(deadOwner.registryPath), { recursive: true })
+  await mkdir(dirname(liveOwner.registryPath), { recursive: true })
+  await writeFile(`${deadOwner.registryPath}.lock`, "434343")
+  await writeFile(`${liveOwner.registryPath}.lock`, "424242")
+  const live = createCapturingTerminal()
+
+  const deadExit = await deadOwner.run(
+    ["register", registeredBranch.id, "--json"],
+    createCapturingTerminal().terminal,
+  )
+  const liveExit = await liveOwner.run(
+    ["register", registeredBranch.id, "--json"],
+    live.terminal,
+  )
+
+  expect(deadExit).toBe(0)
+  expect(await deadOwner.registry.read()).toHaveLength(1)
+  await expect(
+    readFile(`${deadOwner.registryPath}.lock`),
+  ).rejects.toMatchObject({ code: "ENOENT" })
+  expect(liveExit).toBe(2)
+  expect(JSON.parse(live.stdout.join("")).error.code).toBe("registry_locked")
+  expect(await liveOwner.registry.read()).toEqual([])
+})
+
+it("espera a que Neon termine de borrar antes de quitar la rama del registro", async () => {
+  const slow = await setup(
+    [registeredBranch],
+    [registration(registeredBranch)],
+    {
+      deletionLookups: 2,
+    },
+  )
+  const stuck = await setup(
+    [registeredBranch],
+    [registration(registeredBranch)],
+    {
+      deletionLookups: 99,
+    },
+  )
+  const slowTerminal = createCapturingTerminal()
+  const stuckTerminal = createCapturingTerminal()
+
+  const slowExit = await slow.run(
+    ["check", "--delete", "--yes", "--json"],
+    slowTerminal.terminal,
+  )
+  const stuckExit = await stuck.run(
+    ["check", "--delete", "--yes", "--json"],
+    stuckTerminal.terminal,
+  )
+
+  expect(slowExit).toBe(0)
+  expect(JSON.parse(slowTerminal.stdout.join("")).deleted).toHaveLength(1)
+  expect(await slow.registry.read()).toEqual([])
+  expect(stuckExit).toBe(1)
+  expect(JSON.parse(stuckTerminal.stdout.join(""))).toMatchObject({
+    deleted: [],
+    pending: [{ id: "br-registrada-3", name: "migracion-a-mano" }],
+  })
+  expect(await stuck.registry.read()).toEqual([registration(registeredBranch)])
+})
+
+it("borra las ramas hijas antes que sus padres", async () => {
+  const parent = {
+    ...prefixedBranch,
+    id: "br-padre-5",
+    created_at: "2026-11-28T13:00:00Z",
+  }
+  const child = {
+    ...prefixedBranch,
+    id: "br-hija-6",
+    created_at: "2026-11-28T14:30:00Z",
+    parent_id: parent.id,
+  }
+  const grandchild = {
+    ...prefixedBranch,
+    id: "br-nieta-7",
+    created_at: "2026-11-28T14:45:00Z",
+    parent_id: child.id,
+  }
+  const { run, neon } = await setup([parent, child, grandchild])
+
+  const exitCode = await run(
+    ["check", "--delete", "--yes", "--json"],
+    createCapturingTerminal().terminal,
+  )
+
+  expect(exitCode).toBe(0)
+  expect(neon.deletedIds).toEqual(["br-nieta-7", "br-hija-6", "br-padre-5"])
+})
+
+it("muestra «sin vencimiento» cuando Neon no vence la rama y el plazo local aparte", async () => {
+  const { run } = await setup(
+    [registeredBranch],
+    [registration(registeredBranch)],
+  )
+  const { terminal, stdout } = createCapturingTerminal()
+
+  await run(["check"], terminal)
+
+  expect(stdout[0]).toContain(
+    "sin vencimiento · plazo local en 1 h 30 min · registrada en este equipo",
+  )
+})
+
+it("check rechaza ids sueltos antes de consultar o borrar en Neon", async () => {
+  const { run, neon } = await setup([registeredBranch, prefixedBranch])
+  const { terminal, stdout } = createCapturingTerminal()
+
+  const exitCode = await run(
+    ["check", registeredBranch.id, "--delete", "--yes", "--json"],
+    terminal,
+  )
+
+  expect(exitCode).toBe(2)
+  expect(JSON.parse(stdout.join("")).error.code).toBe("unexpected_operands")
+  expect(neon.deletedIds).toEqual([])
 })

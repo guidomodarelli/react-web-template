@@ -17,6 +17,8 @@ export interface NeonBranch {
   protected?: boolean
   created_at: string
   expires_at?: string
+  /** Branch it was created from. Neon refuses to delete a branch that still has children. */
+  parent_id?: string
 }
 
 /** A test branch created or registered from this checkout. */
@@ -26,7 +28,8 @@ export interface RegisteredBranch {
   projectId: string
   reason: string
   registeredAt: string
-  expiresAt: string
+  /** Local deadline chosen with `--ttl`. It is a reminder, not a Neon expiration: Neon may never delete the branch. */
+  deadlineAt: string
 }
 
 export type LeftoverSource = "registered" | "prefix"
@@ -34,7 +37,10 @@ export type LeftoverSource = "registered" | "prefix"
 export interface LeftoverBranch {
   branch: NeonBranch
   source: LeftoverSource
+  /** Expiration Neon itself enforces, or `undefined` when the branch has none. */
   expiresAt: string | undefined
+  /** Local deadline from the registry, only for registered branches. */
+  deadlineAt: string | undefined
 }
 
 /** Wrong arguments, configuration or a refused action. Its code is stable for `--json` readers. */
@@ -141,10 +147,16 @@ export function findLeftoverBranches(
       leftovers.push({
         branch,
         source: "registered",
-        expiresAt: branch.expires_at ?? registered.expiresAt,
+        expiresAt: branch.expires_at,
+        deadlineAt: registered.deadlineAt,
       })
     else if (branch.name.startsWith(TEST_BRANCH_PREFIX))
-      leftovers.push({ branch, source: "prefix", expiresAt: branch.expires_at })
+      leftovers.push({
+        branch,
+        source: "prefix",
+        expiresAt: branch.expires_at,
+        deadlineAt: undefined,
+      })
   }
   return leftovers.sort((first, second) =>
     first.branch.created_at.localeCompare(second.branch.created_at),
@@ -176,6 +188,36 @@ export function selectBranchesToDelete(
   }
   return leftovers.filter((leftover) =>
     requestedIds.includes(leftover.branch.id),
+  )
+}
+
+/**
+ * Orders the branches to delete so children go before their parents: Neon refuses to delete a branch with
+ * children. Depth is computed over every branch of the project, so a grandchild goes first even when its
+ * parent is not selected.
+ */
+export function orderLeavesFirst<Item extends { branch: NeonBranch }>(
+  selected: readonly Item[],
+  branches: readonly NeonBranch[],
+) {
+  const parentById = new Map(
+    branches.map((branch) => [branch.id, branch.parent_id]),
+  )
+  const depthOf = (branchId: string) => {
+    const visited = new Set<string>()
+    let depth = 0
+    for (
+      let parentId = parentById.get(branchId);
+      parentId !== undefined && !visited.has(parentId);
+      parentId = parentById.get(parentId)
+    ) {
+      visited.add(parentId)
+      depth++
+    }
+    return depth
+  }
+  return [...selected].sort(
+    (first, second) => depthOf(second.branch.id) - depthOf(first.branch.id),
   )
 }
 

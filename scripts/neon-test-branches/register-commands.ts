@@ -124,10 +124,9 @@ async function saveRegistration(
     projectId: input.projectId,
     reason: input.reason,
     registeredAt: input.now.toISOString(),
-    expiresAt: branch.expires_at ?? input.expiresAt,
+    deadlineAt: input.expiresAt,
   }
-  const entries = await registry.read()
-  await registry.write([
+  await registry.update((entries) => [
     ...entries.filter((existing) => existing.id !== branch.id),
     entry,
   ])

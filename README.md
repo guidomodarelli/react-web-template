@@ -40,7 +40,7 @@ Guardá los datos locales de desarrollo en `.data/dev` y los temporales en `.dat
 
 ## Ramas de prueba en Neon
 
-Para probar migraciones en una rama de Neon, completá `NEON_API_KEY` y `NEON_PROJECT_ID` en `.env.local`. `bun run db:branch:create <motivo>` crea `agent-<fecha>-<hora>-<motivo>` con vencimiento (`--ttl 4h` por defecto) y la registra en `.data/neon-test-branches.json`. `bun run db:branch:register <id>` registra una rama creada por otra vía. `bun run db:branch:check` falla mientras quede alguna rama de prueba, y con `--delete --yes` la borra. Nunca borra la rama principal ni ramas protegidas o sin el prefijo `agent-`. [API de ramas de Neon](https://api-docs.neon.tech/reference/listprojectbranches)
+Para probar migraciones en una rama de Neon, completá `NEON_API_KEY` y `NEON_PROJECT_ID` en `.env.local`. `bun run db:branch:create <motivo>` crea `agent-<fecha>-<hora>-<motivo>` con vencimiento (`--ttl 4h` por defecto) y la registra en `.data/neon-test-branches.json`. `bun run db:branch:register <id>` registra una rama creada por otra vía. `bun run db:branch:check` falla mientras quede alguna rama de prueba, y con `--delete --yes` la borra (las hijas antes que sus padres) y espera a que Neon confirme el borrado antes de quitarla del registro. El registro admite ramas de varios proyectos y se escribe con un bloqueo entre procesos. Nunca borra la rama principal ni ramas protegidas o sin el prefijo `agent-`. [API de ramas de Neon](https://api-docs.neon.tech/reference/listprojectbranches)
 
 ## ReUI y bloques Pro
 
