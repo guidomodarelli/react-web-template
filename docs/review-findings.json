@@ -79,7 +79,8 @@
           "at": "2026-11-28T17:03:25Z"
         }
       ],
-      "promotedAt": "2026-11-28T18:11:28Z",
+      "promotedAt": "2026-11-28T17:07:30Z",
+      "extendedAt": ["2026-11-28T18:11:28Z"],
       "verifications": [
         {
           "kind": "test",
@@ -153,7 +154,12 @@
           "at": "2026-11-28T18:27:14Z"
         }
       ],
-      "promotedAt": "2026-11-28T18:31:39Z",
+      "promotedAt": "2026-11-28T16:59:00Z",
+      "extendedAt": [
+        "2026-11-28T17:52:57Z",
+        "2026-11-28T18:11:28Z",
+        "2026-11-28T18:31:39Z"
+      ],
       "verifications": [
         {
           "kind": "script",
@@ -177,6 +183,23 @@
           "kind": "test",
           "file": "scripts/review-findings.test.ts",
           "title": "el reporte --json falla con qué, por qué y cómo ante un registro $case"
+        }
+      ]
+    },
+    {
+      "id": "promotion-date-rewritten",
+      "errorType": "Al ampliar una verificación se mueve su fecha de promoción a una posterior, y las ocurrencias que mostraron el hueco pasan a contar como anteriores.",
+      "occurrences": [],
+      "promotedAt": "2026-11-28T19:02:12Z",
+      "verifications": [
+        {
+          "kind": "script",
+          "file": "scripts/check-review-findings.ts"
+        },
+        {
+          "kind": "test",
+          "file": "scripts/review-findings.test.ts",
+          "title": "marca una fecha de promoción movida a después de la de main y acepta volver a una anterior"
         }
       ]
     }

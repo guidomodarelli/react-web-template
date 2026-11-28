@@ -11,6 +11,7 @@ import {
   lintWithHarness,
   readRegistry,
   findingFrequencies,
+  findPromotionRewrites,
   findRegistryProblems,
   findSampleProblems,
   pendingFindings,
@@ -278,8 +279,8 @@ it("cuenta las ocurrencias de cada tipo antes y después de su promoción", () =
   )
 
   expect(frequencies).toEqual([
-    { id: "test-body-logic", promotedAt, before: 1, after: 1 },
-    { id: "open-pr", promotedAt: undefined, before: 1, after: 0 },
+    { id: "test-body-logic", promotedAt, before: 1, after: 1, uncovered: 1 },
+    { id: "open-pr", promotedAt: undefined, before: 1, after: 0, uncovered: 0 },
   ])
 })
 
@@ -477,3 +478,55 @@ it.each([
     expect(result.stderr).toMatch(HARNESS_FORMAT)
   },
 )
+
+it("una ampliación en extendedAt cubre las ocurrencias anteriores a ella sin mover la promoción", () => {
+  const extended = {
+    ...lintFinding,
+    occurrences: [
+      ...occurrences,
+      {
+        reviewer: "codex",
+        url: "https://github.com/example/project/pull/3#discussion_r3",
+        at: "2026-11-29T09:00:00Z",
+      },
+    ],
+    extendedAt: ["2026-11-29T10:00:00Z"],
+  }
+
+  expect(findingFrequencies(registry([extended]))).toEqual([
+    { id: "test-body-logic", promotedAt, before: 1, after: 1, uncovered: 0 },
+  ])
+})
+
+it("rechaza una ampliación anterior a la promoción", async () => {
+  const outOfOrder = { ...lintFinding, extendedAt: ["2026-11-27T00:00:00Z"] }
+
+  const problems = await findRegistryProblems(registry([outOfOrder]), {
+    root,
+    reviewRules,
+  })
+
+  expect(problems).toEqual([
+    expect.objectContaining({
+      findingId: "test-body-logic",
+      what: expect.stringContaining("extendedAt"),
+    }),
+  ])
+})
+
+it("marca una fecha de promoción movida a después de la de main y acepta volver a una anterior", () => {
+  const base = registry([lintFinding])
+  const later = registry([
+    { ...lintFinding, promotedAt: "2026-11-29T00:00:00Z" },
+  ])
+  const earlier = registry([
+    { ...lintFinding, promotedAt: "2026-11-27T12:00:00Z" },
+  ])
+
+  const rewrites = findPromotionRewrites(later, base)
+
+  expect(rewrites.map(describeProblem)).toEqual([
+    expect.stringMatching(/^ERROR: .+ POR QUÉ: .+ CÓMO: .+extendedAt/su),
+  ])
+  expect(findPromotionRewrites(earlier, base)).toEqual([])
+})

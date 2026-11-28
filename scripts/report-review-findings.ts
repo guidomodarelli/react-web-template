@@ -12,6 +12,7 @@ import {
 const PROMOTED_HEADER = "Promovido"
 const BEFORE_HEADER = "Antes"
 const AFTER_HEADER = "Después"
+const UNCOVERED_HEADER = "Sin cubrir"
 /** Ancho de un instante UTC sin fracciones, `2026-11-28T16:03:06Z`. */
 const INSTANT_WIDTH = "2026-11-28T16:03:06Z".length
 
@@ -47,21 +48,26 @@ if (failure) {
     ),
   )
   console.log(
-    `${"Tipo".padEnd(idWidth)}  ${PROMOTED_HEADER.padEnd(INSTANT_WIDTH)}  ${BEFORE_HEADER}  ${AFTER_HEADER}`,
+    `${"Tipo".padEnd(idWidth)}  ${PROMOTED_HEADER.padEnd(INSTANT_WIDTH)}  ${BEFORE_HEADER}  ${AFTER_HEADER}  ${UNCOVERED_HEADER}`,
   )
-  for (const { id, promotedAt, before, after } of frequencies) {
-    const row = `${id.padEnd(idWidth)}  ${(promotedAt ?? "pendiente").padEnd(INSTANT_WIDTH)}  ${String(before).padStart(BEFORE_HEADER.length)}  ${String(after).padStart(AFTER_HEADER.length)}`
-    console.log(after > 0 ? color(row, "error") : row)
+  for (const { id, promotedAt, before, after, uncovered } of frequencies) {
+    const row = `${id.padEnd(idWidth)}  ${(promotedAt ?? "pendiente").padEnd(INSTANT_WIDTH)}  ${String(before).padStart(BEFORE_HEADER.length)}  ${String(after).padStart(AFTER_HEADER.length)}  ${String(uncovered).padStart(UNCOVERED_HEADER.length)}`
+    // Una ocurrencia posterior ya cubierta por una ampliación es historia; una sin cubrir es un hueco abierto.
+    console.log(uncovered > 0 ? color(row, "error") : row)
   }
   const totalBefore = frequencies.reduce(
     (total, { before }) => total + before,
     0,
   )
   const totalAfter = frequencies.reduce((total, { after }) => total + after, 0)
+  const totalUncovered = frequencies.reduce(
+    (total, { uncovered }) => total + uncovered,
+    0,
+  )
   console.log(
     color(
-      `✓ ${totalBefore} ocurrencia(s) antes de promover y ${totalAfter} después.`,
-      totalAfter ? "error" : "success",
+      `${totalUncovered ? "✗" : "✓"} ${totalBefore} ocurrencia(s) antes de promover, ${totalAfter} después y ${totalUncovered} sin cubrir.`,
+      totalUncovered ? "error" : "success",
     ),
   )
 }

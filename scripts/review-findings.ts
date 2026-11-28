@@ -49,6 +49,8 @@ const registrySchema = z.object({
         }),
       ),
       promotedAt: instantSchema.optional(),
+      /** Instantes en que se amplió la verificación después de una ocurrencia posterior; `promotedAt` no cambia. */
+      extendedAt: z.array(instantSchema).optional(),
       verifications: z.array(verificationSchema),
       pending: z.string().min(1).optional(),
     }),
@@ -146,7 +148,23 @@ function entryProblems({
   verifications,
   pending,
   promotedAt,
+  extendedAt = [],
 }: Finding): RegistryProblem[] {
+  if (
+    promotedAt &&
+    extendedAt.some(
+      (instant, index) => instant <= (extendedAt[index - 1] ?? promotedAt),
+    )
+  ) {
+    return [
+      {
+        findingId: id,
+        what: "`extendedAt` tiene un instante anterior a `promotedAt` o a la ampliación previa.",
+        why: "cada ampliación sigue a la promoción y a las anteriores; fuera de orden, la frecuencia cuenta mal qué ocurrencias quedaron cubiertas.",
+        fix: "ordená `extendedAt` de la más vieja a la más nueva y dejá `promotedAt` con la fecha de la primera verificación.",
+      },
+    ]
+  }
   if (verifications.length && !promotedAt) {
     return [
       {
@@ -328,6 +346,8 @@ export interface FindingFrequency {
   promotedAt: string | undefined
   before: number
   after: number
+  /** Ocurrencias posteriores a la última ampliación: la verificación todavía no las cubre. */
+  uncovered: number
 }
 
 /**
@@ -337,12 +357,85 @@ export interface FindingFrequency {
 export function findingFrequencies(raw: unknown): FindingFrequency[] {
   const parsed = registrySchema.safeParse(raw)
   if (!parsed.success) return []
-  return parsed.data.findings.map(({ id, occurrences, promotedAt }) => {
-    const after = promotedAt
-      ? occurrences.filter(({ at }) => at > promotedAt).length
-      : 0
-    return { id, promotedAt, before: occurrences.length - after, after }
+  return parsed.data.findings.map(
+    ({ id, occurrences, promotedAt, extendedAt = [] }) => {
+      const after = promotedAt
+        ? occurrences.filter(({ at }) => at > promotedAt).length
+        : 0
+      const coveredUntil = extendedAt.at(-1) ?? promotedAt
+      const uncovered = coveredUntil
+        ? occurrences.filter(({ at }) => at > coveredUntil).length
+        : 0
+      return {
+        id,
+        promotedAt,
+        before: occurrences.length - after,
+        after,
+        uncovered,
+      }
+    },
+  )
+}
+
+/**
+ * Problemas de las fechas de promoción que se movieron a una fecha posterior (o se borraron) respecto de otra versión
+ * del registro (la de main). `promotedAt` es la fecha de la primera verificación: moverla hace que una ocurrencia
+ * posterior, que mostró un hueco, cuente como anterior y la frecuencia la esconda (hallazgo `promotion-date-rewritten`).
+ */
+export function findPromotionRewrites(
+  current: unknown,
+  previous: unknown,
+): RegistryProblem[] {
+  const currentRegistry = registrySchema.safeParse(current)
+  const previousRegistry = registrySchema.safeParse(previous)
+  if (!currentRegistry.success || !previousRegistry.success) return []
+  const previousPromotions = new Map(
+    previousRegistry.data.findings.map(({ id, promotedAt }) => [
+      id,
+      promotedAt,
+    ]),
+  )
+  return currentRegistry.data.findings.flatMap(({ id, promotedAt }) => {
+    const before = previousPromotions.get(id)
+    // Adelantarla para volver a la promoción original sí se puede: solo una fecha posterior esconde ocurrencias.
+    if (
+      before === undefined ||
+      (promotedAt !== undefined && promotedAt <= before)
+    )
+      return []
+    return [
+      {
+        findingId: id,
+        what: `\`promotedAt\` pasó de ${before} a ${promotedAt ?? "(nada)"}, una fecha posterior o ninguna.`,
+        why: "moverla hace que las ocurrencias posteriores a la promoción original cuenten como anteriores y la frecuencia esconda el hueco que mostraron.",
+        fix: `volvé a ${before} y anotá la ampliación de la verificación en \`extendedAt\`.`,
+      },
+    ]
   })
+}
+
+/** Rama contra la que se comparan las fechas de promoción. CI la trae con `git fetch origin main`. */
+export const DEFAULT_BASE_REF = "origin/main"
+
+/**
+ * El registro de otra versión del repositorio (`git show <ref>:docs/review-findings.json`), o `undefined` si Git, la
+ * rama o el archivo no están: la comparación se saltea con un aviso en vez de fallar en un clon sin esa rama.
+ */
+export async function readBaseRegistry(
+  ref: string,
+  cwd = process.cwd(),
+): Promise<unknown> {
+  try {
+    const { stdout } = await run(
+      "git",
+      ["show", `${ref}:${REVIEW_FINDINGS_REGISTRY}`],
+      { cwd, windowsHide: true, maxBuffer: LINT_OUTPUT_LIMIT_BYTES },
+    )
+    return JSON.parse(stdout) as unknown
+  } catch {
+    // Sin la rama base (un clon superficial, un registro nuevo) no hay nada con qué comparar; el control lo avisa.
+    return undefined
+  }
 }
 
 /** Hallazgos sin verificación todavía, para mostrarlos como aviso sin bloquear. Un registro inválido no tiene. */
