@@ -130,7 +130,7 @@
     },
     {
       "id": "layer-boundary-gap",
-      "errorType": "Un límite entre capas deja pasar una forma de depender de la capa prohibida: su raíz o un subpath, un paquete con subpath o scope, una ruta relativa desde un archivo anidado, otra extensión, export … from, import() o require().",
+      "errorType": "Un límite entre capas deja pasar una forma de depender de la capa prohibida: su raíz o un subpath, un paquete con subpath o scope, una ruta relativa desde un archivo anidado, otra extensión, export … from, import(), require() o import(\"…\").Tipo en una anotación.",
       "occurrences": [
         {
           "reviewer": "codex",
@@ -146,13 +146,37 @@
           "reviewer": "codex",
           "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4728223083",
           "at": "2026-11-28T18:03:11Z"
+        },
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4728299508",
+          "at": "2026-11-28T18:27:14Z"
         }
       ],
-      "promotedAt": "2026-11-28T18:11:28Z",
+      "promotedAt": "2026-11-28T18:31:39Z",
       "verifications": [
         {
           "kind": "script",
           "file": "scripts/lint/layer-boundaries.js"
+        }
+      ]
+    },
+    {
+      "id": "json-output-hides-failure",
+      "errorType": "Una salida para máquinas (--json) informa una lista vacía y sale con 0 cuando la entrada falta o es inválida, en vez de fallar como la salida para personas.",
+      "occurrences": [
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4728299511",
+          "at": "2026-11-28T18:27:14Z"
+        }
+      ],
+      "promotedAt": "2026-11-28T18:31:39Z",
+      "verifications": [
+        {
+          "kind": "test",
+          "file": "scripts/review-findings.test.ts",
+          "title": "el reporte --json falla con qué, por qué y cómo ante un registro $case"
         }
       ]
     }

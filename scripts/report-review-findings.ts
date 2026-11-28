@@ -1,10 +1,11 @@
 import { parseArgs } from "node:util"
 import { color } from "./terminal"
 import {
+  describeProblem,
   findingFrequencies,
   HarnessError,
   readRegistry,
-  REVIEW_FINDINGS_REGISTRY,
+  registryFormatProblem,
 } from "./review-findings"
 
 // Compara cuántas veces apareció cada tipo de error en revisiones antes y después de convertirlo en verificación.
@@ -24,19 +25,19 @@ const registry: unknown = await readRegistry().catch((error: unknown) => {
   registryError = error.message
   return undefined
 })
+// El registro se valida antes de elegir el formato: un registro que no se lee o no cumple el esquema falla también con
+// --json, en lugar de devolver una lista vacía.
+const formatProblem =
+  registryError === undefined ? registryFormatProblem(registry) : undefined
+const failure =
+  registryError ?? (formatProblem && describeProblem(formatProblem))
 const frequencies = findingFrequencies(registry)
 
-if (values.json) {
-  console.log(JSON.stringify(frequencies, null, 2))
-} else if (!frequencies.length) {
-  console.error(
-    color(
-      registryError ??
-        `ERROR: ${REVIEW_FINDINGS_REGISTRY} no tiene el formato esperado. POR QUÉ: sin un registro válido no hay frecuencias que comparar. CÓMO: corré bun run check:review-findings para ver el motivo.`,
-      "error",
-    ),
-  )
+if (failure) {
+  console.error(color(failure, "error"))
   process.exitCode = 1
+} else if (values.json) {
+  console.log(JSON.stringify(frequencies, null, 2))
 } else {
   const idWidth = Math.max(...frequencies.map(({ id }) => id.length))
   console.log(

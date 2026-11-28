@@ -248,6 +248,22 @@ function lintVerificationProblems(
   ]
 }
 
+/** El problema de un registro que no cumple el esquema. */
+const formatProblem = (error: z.ZodError): RegistryProblem => ({
+  findingId: "registro",
+  what: `${REVIEW_FINDINGS_REGISTRY} no tiene el formato esperado: ${z.prettifyError(error).replaceAll("\n", " ")}`,
+  why: "con un registro mal formado el control no puede comprobar ninguna verificación.",
+  fix: "corregí la entrada según el esquema de scripts/review-findings.ts.",
+})
+
+/** El problema de formato del registro, o `undefined` si cumple el esquema. */
+export function registryFormatProblem(
+  raw: unknown,
+): RegistryProblem | undefined {
+  const parsed = registrySchema.safeParse(raw)
+  return parsed.success ? undefined : formatProblem(parsed.error)
+}
+
 /**
  * Valida el registro contra el repositorio: cada hallazgo apunta a una verificación que existe (una regla del harness,
  * o un archivo con la prueba nombrada) o explica por qué sigue pendiente, y cada regla de hallazgo tiene su entrada.
@@ -259,16 +275,7 @@ export async function findRegistryProblems(
   context: { root: string; reviewRules: readonly string[] },
 ): Promise<RegistryProblem[]> {
   const parsed = registrySchema.safeParse(raw)
-  if (!parsed.success) {
-    return [
-      {
-        findingId: "registro",
-        what: `${REVIEW_FINDINGS_REGISTRY} no tiene el formato esperado: ${z.prettifyError(parsed.error).replaceAll("\n", " ")}`,
-        why: "con un registro mal formado el control no puede comprobar ninguna verificación.",
-        fix: "corregí la entrada según el esquema de scripts/review-findings.ts.",
-      },
-    ]
-  }
+  if (!parsed.success) return [formatProblem(parsed.error)]
   const { findings } = parsed.data
   const duplicated = findings.filter(
     ({ id }, index) => findings.findIndex((other) => other.id === id) !== index,

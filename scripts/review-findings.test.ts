@@ -1,6 +1,8 @@
 // @vitest-environment node
+import { spawnSync } from "node:child_process"
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import {
   describeProblem,
@@ -438,3 +440,40 @@ it("informa con qué, por qué y cómo un linter que no arranca o no devuelve JS
   expect(noReport.message).toContain("`bun lint -f json .`")
   expect(noReport.message).toContain("error: unknown command lint")
 })
+
+const REPORT_SCRIPT = fileURLToPath(
+  new URL("./report-review-findings.ts", import.meta.url),
+)
+
+/** Deja el registro de la prueba en `docs/`, o ninguno cuando `content` es `undefined`. */
+const prepareRegistry = async (content: string | undefined) => {
+  await mkdir(join(root, "docs"), { recursive: true })
+  await Promise.all(
+    [content]
+      .filter((text) => text !== undefined)
+      .map((text) =>
+        writeFile(join(root, "docs", "review-findings.json"), text),
+      ),
+  )
+}
+
+it.each([
+  { case: "ausente", registry: undefined },
+  { case: "con JSON inválido", registry: '{ "findings": [ }' },
+  { case: "con formato inválido", registry: '{ "findings": [{ "id": 1 }] }' },
+])(
+  "el reporte --json falla con qué, por qué y cómo ante un registro $case",
+  async ({ registry: content }) => {
+    await prepareRegistry(content)
+
+    const result = spawnSync("bun", [REPORT_SCRIPT, "--json"], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, NO_COLOR: "1" },
+    })
+
+    expect(result.status).not.toBe(0)
+    expect(result.stdout).toBe("")
+    expect(result.stderr).toMatch(HARNESS_FORMAT)
+  },
+)

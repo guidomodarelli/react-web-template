@@ -1,5 +1,5 @@
 // Límites entre capas como reglas de lint propias, con un solo criterio para todas las formas de depender de otro
-// módulo: `import`, `import type`, `export … from`, `export * from`, `import()` y `require()`. Las rutas relativas
+// módulo: `import`, `import type`, `import("…").Tipo`, `export … from`, `export * from`, `import()` y `require()`. Las rutas relativas
 // se resuelven desde el archivo que importa, a cualquier profundidad. Cada límite genera también sus muestras con el
 // error, una por destino, ubicación, forma de importar y extensión, así un hueco nuevo falla en
 // `bun run check:review-findings` (hallazgo `layer-boundary-gap`).
@@ -116,6 +116,13 @@ const boundaryRule = (boundary) => ({
         check(node, node.source.value, typeOnly(node)),
       ImportExpression: (node) =>
         check(node, literalSource(node.source), false),
+      // `import("…").Tipo` en una anotación: trae solo tipos, como `import type`.
+      TSImportType: (node) =>
+        check(
+          node,
+          literalSource(node.source) ?? node.argument?.literal?.value,
+          true,
+        ),
       CallExpression: (node) => {
         if (node.callee.type === "Identifier" && node.callee.name === "require")
           check(node, literalSource(node.arguments[0]), false)
@@ -169,6 +176,13 @@ const TYPE_IMPORT_FORMS = {
   typeImport: (source) =>
     `import type { Sample } from "${source}"\nexport type { Sample }\n`,
   typeExport: (source) => `export type { Sample } from "${source}"\n`,
+  typeQuery: (source) => `export type Sample = import("${source}").Sample\n`,
+}
+
+/** Correcciones que solo traen tipos, para los límites que los permiten: cada una debe pasar. */
+const TYPE_ONLY_COMPLIANT = {
+  typeImport: TYPE_IMPORT_FORMS.typeImport,
+  typeQuery: TYPE_IMPORT_FORMS.typeQuery,
 }
 
 /** Identificador legible y único de una muestra, que también nombra su archivo. */
@@ -223,7 +237,17 @@ export const boundarySamples = (boundary, rule) => {
     violating: IMPORT_FORMS.import(firstSource),
     compliant: compliantFor(firstSource, extension),
   }))
-  return [...formSamples, ...extensionSamples]
+  // Con tipos permitidos, cada forma de traer solo tipos es una corrección que no debe marcarse.
+  const typeOnlySamples = boundary.allowTypeImports
+    ? Object.entries(TYPE_ONLY_COMPLIANT).map(([form, write]) => ({
+        id: sampleId(boundary.id, "type-only", form),
+        rule,
+        file: `${boundary.layer}/sample.ts`,
+        violating: IMPORT_FORMS.import(firstSource),
+        compliant: write(firstSource),
+      }))
+    : []
+  return [...formSamples, ...extensionSamples, ...typeOnlySamples]
 }
 
 /**
