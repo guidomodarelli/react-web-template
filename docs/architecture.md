@@ -18,6 +18,15 @@ Para datos relacionales, usá Neon Postgres con Drizzle ORM. Versioná el esquem
 
 Elegí el driver según el contrato. `drizzle-orm/neon-http` sirve para consultas y transacciones no interactivas. Elegí `drizzle-orm/neon-serverless` con WebSocket cuando haya transacciones interactivas. En Workers, creá y cerrá el pool dentro de la solicitud que lo usa. [Drizzle con Neon](https://orm.drizzle.team/docs/connect-neon) · [Driver de Neon](https://github.com/neondatabase/serverless)
 
+### Dejar que Neon se suspenda
+
+Neon suspende el cómputo después de unos minutos sin consultas (5 por defecto) y cobra mientras está activo. Cada consulta periódica lo despierta, así que diseñá las lecturas de fondo para que la base pueda dormir cuando nadie la usa. [Escalado a cero en Neon](https://neon.com/docs/introduction/scale-to-zero)
+
+- Abrí el socket con la primera consulta de la solicitud, no al empezarla. Si el adaptador verifica el rol o la configuración de la conexión, hacelo en el `onConnect` del pool: una solicitud que no consulta no despierta la base, ni siquiera para verificarla. Si la verificación falla, la consulta falla con un error tipado que conserva la causa.
+- Con un canal en vivo abierto (WebSocket o Durable Object), bajá las lecturas de respaldo a un intervalo mayor que la ventana de suspensión, por ejemplo cada 20 minutos. Volvé al sondeo corto solo mientras el canal está desconectado.
+- Si el canal se reautoriza periódicamente, abrí la conexión nueva antes de cerrar la anterior y mantené las dos unos segundos. Anteponé a cada aviso un identificador de difusión, igual en todas las conexiones, para procesar una sola vez el aviso que llega por las dos. Los avisos solo llevan el tipo de evento: el cliente vuelve a consultar con los permisos vigentes, así un permiso revocado no expone datos mientras la conexión vieja sigue abierta.
+- Limitá los Cron Triggers a la franja horaria en que el producto se usa y mostrá la hora de la última actualización para que se pueda actualizar a mano fuera de ella.
+
 ## Elegir el alcance de los datos
 
 - **Compartidos por empresa o equipo.** Usá una organización como tenant. Si Better Auth administra las membresías, usá su plugin Organization y el ID de la organización como referencia de tenant. Un usuario puede pertenecer a más de un tenant.
