@@ -86,6 +86,25 @@
           "title": "acepta `own review` como origen de una ocurrencia y rechaza otro texto que no sea un enlace"
         }
       ]
+    },
+    {
+      "id": "check-message-without-reason",
+      "errorType": "Un control informa qué falló y cómo corregirlo, pero no por qué importa.",
+      "occurrences": [
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4728025176",
+          "at": "2026-11-28T17:03:25Z"
+        }
+      ],
+      "promotedAt": "2026-11-28T17:07:30Z",
+      "verifications": [
+        {
+          "kind": "test",
+          "file": "scripts/review-findings.test.ts",
+          "title": "describe cada problema con qué falló, por qué importa y cómo corregirlo"
+        }
+      ]
     }
   ]
 }

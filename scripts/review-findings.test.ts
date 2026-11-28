@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import {
+  describeProblem,
   findingFrequencies,
   findRegistryProblems,
   findSampleProblems,
@@ -103,11 +104,13 @@ it("señala la prueba que ya no existe o cambió de nombre, con cómo corregirlo
     {
       findingId: "missing-file",
       what: "no existe e2e/gone.spec.ts.",
+      why: expect.any(String),
       fix: expect.stringContaining("apuntá a la prueba"),
     },
     {
       findingId: "renamed-test",
       what: "src/checkout.test.ts no tiene una prueba llamada «un nombre viejo».",
+      why: expect.any(String),
       fix: expect.stringContaining("actualizá `title`"),
     },
   ])
@@ -149,6 +152,7 @@ it("rechaza un registro mal formado y no inventa pendientes", async () => {
     {
       findingId: "registro",
       what: expect.stringContaining("no tiene el formato esperado"),
+      why: expect.any(String),
       fix: expect.any(String),
     },
   ])
@@ -297,6 +301,7 @@ describe("muestra que no se puede leer", () => {
         what: expect.stringMatching(
           /^la muestra corregida de review-findings\/test-body-logic no se puede leer: Parsing error/u,
         ),
+        why: expect.any(String),
         fix: expect.any(String),
       },
     ])
@@ -329,4 +334,27 @@ it("acepta `own review` como origen de una ocurrencia y rechaza otro texto que n
 
   expect(accepted).toEqual([])
   expect(rejected.map(({ findingId }) => findingId)).toEqual(["registro"])
+})
+
+it("describe cada problema con qué falló, por qué importa y cómo corregirlo", async () => {
+  const problems = await findRegistryProblems(
+    registry([
+      {
+        id: "no-check",
+        errorType: "Sin verificación",
+        occurrences,
+        verifications: [],
+      },
+    ]),
+    { root, reviewRules },
+  )
+
+  expect(problems.map(describeProblem)).toEqual([
+    "ERROR: [no-check] el hallazgo no tiene verificación automatizada ni motivo de pendiente. " +
+      "POR QUÉ: un tipo de error sin verificación depende de que la próxima revisión lo vuelva a ver. " +
+      "CÓMO: agregá la regla, prueba o e2e que lo detecta en `verifications`, o explicá en `pending` por qué todavía no se puede.",
+    "ERROR: [review-findings/test-body-logic] la regla de hallazgo no figura en el registro. " +
+      "POR QUÉ: una regla sin entrada no deja rastro de qué revisión la originó ni cuándo se promovió. " +
+      "CÓMO: agregá su hallazgo a docs/review-findings.json con las revisiones donde apareció.",
+  ])
 })

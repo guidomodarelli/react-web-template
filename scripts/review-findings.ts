@@ -59,12 +59,19 @@ const registrySchema = z.object({
 export interface RegistryProblem {
   findingId: string
   what: string
+  /** Por qué importa, para que quien corrige entienda qué arriesga dejarlo. */
+  why: string
   fix: string
 }
 
-/** Formatea un problema como lo leen las personas y los agentes: qué pasa y cómo se corrige. */
-export function describeProblem({ findingId, what, fix }: RegistryProblem) {
-  return `ERROR: [${findingId}] ${what} CÓMO: ${fix}`
+/** Formatea un problema como lo leen las personas y los agentes: qué pasa, por qué importa y cómo se corrige. */
+export function describeProblem({
+  findingId,
+  what,
+  why,
+  fix,
+}: RegistryProblem) {
+  return `ERROR: [${findingId}] ${what} POR QUÉ: ${why} CÓMO: ${fix}`
 }
 
 type Finding = z.infer<typeof registrySchema>["findings"][number]
@@ -83,6 +90,7 @@ function entryProblems({
       {
         findingId: id,
         what: "el hallazgo tiene verificación pero no `promotedAt`.",
+        why: "sin la fecha de promoción no se puede comparar cuántas veces apareció el tipo antes y después de verificarlo.",
         fix: "anotá en `promotedAt` el instante UTC en que la verificación llegó a main (o el del commit que la agrega).",
       },
     ]
@@ -92,6 +100,7 @@ function entryProblems({
       {
         findingId: id,
         what: "el hallazgo no tiene verificación automatizada ni motivo de pendiente.",
+        why: "un tipo de error sin verificación depende de que la próxima revisión lo vuelva a ver.",
         fix: "agregá la regla, prueba o e2e que lo detecta en `verifications`, o explicá en `pending` por qué todavía no se puede.",
       },
     ]
@@ -101,6 +110,7 @@ function entryProblems({
       {
         findingId: id,
         what: "tiene verificaciones y además figura como pendiente.",
+        why: "el registro dice a la vez que el tipo está cubierto y que no, y no se sabe cuál vale.",
         fix: "borrá `pending` si la verificación ya lo cubre.",
       },
     ]
@@ -137,6 +147,7 @@ async function fileVerificationProblems(
       {
         findingId,
         what: `no existe ${verification.file}.`,
+        why: "el registro promete una verificación que ya no corre.",
         fix: "apuntá a la prueba que cubre el hallazgo o restaurala.",
       },
     ]
@@ -146,6 +157,7 @@ async function fileVerificationProblems(
     {
       findingId,
       what: `${verification.file} no tiene una prueba llamada «${verification.title}».`,
+      why: "el registro promete una prueba que ya no corre con ese nombre.",
       fix: "si la prueba cambió de nombre, actualizá `title`; si se borró, restaurala o registrá la que la reemplaza.",
     },
   ]
@@ -162,6 +174,7 @@ function lintVerificationProblems(
     {
       findingId,
       what: `la regla ${rule} no existe en scripts/lint/harness-rules.js.`,
+      why: "el registro promete una regla de lint que no se ejecuta.",
       fix: "agregala a REVIEW_FINDING_RULES con su mensaje y su muestra, o corregí el nombre.",
     },
   ]
@@ -183,6 +196,7 @@ export async function findRegistryProblems(
       {
         findingId: "registro",
         what: `${REVIEW_FINDINGS_REGISTRY} no tiene el formato esperado: ${z.prettifyError(parsed.error).replaceAll("\n", " ")}`,
+        why: "con un registro mal formado el control no puede comprobar ninguna verificación.",
         fix: "corregí la entrada según el esquema de scripts/review-findings.ts.",
       },
     ]
@@ -217,6 +231,7 @@ export async function findRegistryProblems(
     ...duplicated.map(({ id }) => ({
       findingId: id,
       what: "el identificador está repetido.",
+      why: "dos entradas con el mismo id mezclan las ocurrencias y las verificaciones de tipos distintos.",
       fix: "uní las dos entradas o renombrá una.",
     })),
     ...findings.flatMap(entryProblems),
@@ -226,6 +241,7 @@ export async function findRegistryProblems(
       .map((rule) => ({
         findingId: rule,
         what: "la regla de hallazgo no figura en el registro.",
+        why: "una regla sin entrada no deja rastro de qué revisión la originó ni cuándo se promovió.",
         fix: `agregá su hallazgo a ${REVIEW_FINDINGS_REGISTRY} con las revisiones donde apareció.`,
       })),
   ]
@@ -417,6 +433,7 @@ function sampleVariantProblems(
       {
         findingId: sample.id,
         what: `la muestra ${SAMPLE_VARIANT_LABEL[variant]} de ${sample.rule} no se puede leer: ${parseError.message}`,
+        why: "un error de parseo no prueba nada sobre la regla: una muestra que no se lee pasaría como corregida.",
         fix: "corregí la sintaxis de la muestra en scripts/lint/harness-rules.js.",
       },
     ]
@@ -427,6 +444,7 @@ function sampleVariantProblems(
       {
         findingId: sample.id,
         what: `${sample.rule} no marca su muestra con el error.`,
+        why: "una regla que no marca su propio ejemplo no detectaría el error en el código.",
         fix: "revisá el selector o los archivos de la regla en scripts/lint/harness-rules.js.",
       },
     ]
@@ -436,6 +454,7 @@ function sampleVariantProblems(
       {
         findingId: sample.id,
         what: `${sample.rule} marca también la muestra corregida.`,
+        why: "una regla que castiga la corrección que recomienda obliga a desactivarla o a esquivarla.",
         fix: "acotá la regla para que no castigue la corrección que recomienda su mensaje.",
       },
     ]
