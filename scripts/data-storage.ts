@@ -8,7 +8,7 @@ import {
   writeFile,
 } from "node:fs/promises"
 import { rmSync, type Dirent, type Stats } from "node:fs"
-import { isAbsolute, join, relative, resolve, sep } from "node:path"
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path"
 
 /** Carpeta local e ignorada por Git donde el proyecto guarda datos de desarrollo y de prueba. */
 export const DATA_DIRECTORY = ".data"
@@ -137,7 +137,11 @@ async function summarizeTree(
     modifiedAtMs: stats.mtimeMs,
     lockFiles: [],
   }
-  if (!stats.isDirectory()) return summary
+  if (!stats.isDirectory()) {
+    // A lock directly in .data, such as the Neon test-branch registry lock, protects itself while its process lives.
+    if (LOCK_FILE_PATTERN.test(basename(path))) summary.lockFiles.push(path)
+    return summary
+  }
   const pending = [path]
   for (
     let directory = pending.pop();
@@ -224,7 +228,8 @@ async function describeEntry(
     const pid = await readPid(lockFile)
     if (pid === undefined) continue
     if (options.isProcessAlive(pid)) {
-      const lockName = relative(path, lockFile).split(sep).join("/")
+      const lockName =
+        relative(path, lockFile).split(sep).join("/") || basename(lockFile)
       return {
         ...base,
         inUse: `${lockName} pertenece al proceso ${String(pid)}, que sigue activo`,

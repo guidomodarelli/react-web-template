@@ -155,6 +155,32 @@ describe("scanDataDirectory", () => {
   })
 })
 
+describe("loose lock files in .data", () => {
+  it("treats a lock file at the root of .data as its own lock", async () => {
+    const project = await createEmptyProject("data-loose-lock-")
+    const data = join(project, ".data")
+    const old = new Date(Date.now() - 3 * DAY_MS)
+    await writeTree(data, {
+      "neon-test-branches.json.lock": String(LIVE_PID),
+      "abandoned.lock": String(DEAD_PID),
+    })
+    for (const name of ["neon-test-branches.json.lock", "abandoned.lock"])
+      await setTreeTime(join(data, name), old)
+
+    const scan = await scanDataDirectory(project, {
+      isProcessAlive: onlyLivePid,
+    })
+
+    const byPath = new Map(scan.entries.map((entry) => [entry.path, entry]))
+    expect(byPath.get(".data/neon-test-branches.json.lock")).toMatchObject({
+      discardable: false,
+      inUse:
+        "neon-test-branches.json.lock pertenece al proceso 424242, que sigue activo",
+    })
+    expect(byPath.get(".data/abandoned.lock")?.discardable).toBe(true)
+  })
+})
+
 describe("removeDataEntries", () => {
   it("removes only discardable entries and refuses persistent ones", async () => {
     const project = await createProject()
