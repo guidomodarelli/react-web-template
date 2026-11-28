@@ -1,6 +1,5 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import {
@@ -10,6 +9,7 @@ import {
   findSampleProblems,
   pendingFindings,
 } from "./review-findings"
+import { createTemporaryDataDirectory } from "./data-storage"
 
 const reviewRules = ["review-findings/test-body-logic"]
 const occurrences = [
@@ -34,7 +34,7 @@ const registry = (findings: unknown[]) => ({
 let root = ""
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), "review-registry-"))
+  root = await createTemporaryDataDirectory("review-registry-")
   await mkdir(join(root, "src"), { recursive: true })
   await writeFile(
     join(root, "src", "checkout.test.ts"),
@@ -357,4 +357,35 @@ it("describe cada problema con qué falló, por qué importa y cómo corregirlo"
       "POR QUÉ: una regla sin entrada no deja rastro de qué revisión la originó ni cuándo se promovió. " +
       "CÓMO: agregá su hallazgo a docs/review-findings.json con las revisiones donde apareció.",
   ])
+})
+
+describe("ubicación de las muestras", () => {
+  let leftovers: string[] = []
+
+  beforeAll(async () => {
+    const project = await createTemporaryDataDirectory("review-samples-")
+    try {
+      await findSampleProblems(
+        [
+          {
+            id: "located",
+            rule: "review-findings/test-body-logic",
+            file: "src/sample.test.ts",
+            violating:
+              'import { expect, it } from "vitest"\nit("suma", () => {\n  for (const value of [1]) expect(value).toBe(1)\n})\n',
+            compliant:
+              'import { expect, it } from "vitest"\nit("suma", () => {\n  expect(1).toBe(1)\n})\n',
+          },
+        ],
+        { projectDirectory: project },
+      )
+      leftovers = await readdir(join(project, ".data", "tmp"))
+    } finally {
+      await rm(project, { recursive: true, force: true })
+    }
+  })
+
+  it("crea las muestras en .data/tmp del proyecto y las borra al terminar", () => {
+    expect(leftovers).toEqual([])
+  })
 })

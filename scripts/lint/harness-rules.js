@@ -65,6 +65,26 @@ export const REVIEW_FINDING_RULES = [
     },
   },
   {
+    id: "temporary-files-outside-data",
+    files: ["scripts/**/*.ts", "**/*.test.{ts,tsx}"],
+    selectors: [
+      "ImportSpecifier[imported.name='tmpdir']",
+      "MemberExpression[object.name='os'][property.name='tmpdir']",
+    ],
+    message: {
+      what: "el código crea archivos temporales en el directorio temporal del sistema.",
+      why: "AGENTS.md pide los temporales en .data/tmp/<tarea>, con su PID dueño, para que data:clean los recupere si la corrida se corta.",
+      fix: 'usá createTemporaryDataDirectory("<tarea>-") de scripts/data-storage.ts y borrá la carpeta al terminar.',
+    },
+    sample: {
+      file: "scripts/sample.ts",
+      violating:
+        'import { tmpdir } from "node:os"\nexport const directory = tmpdir()\n',
+      compliant:
+        'import { createTemporaryDataDirectory } from "./data-storage"\nexport const directory = await createTemporaryDataDirectory("sample-")\n',
+    },
+  },
+  {
     id: "boolean-mode-parameter",
     files: SOURCE_FILES,
     selectors: [

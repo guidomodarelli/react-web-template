@@ -1,10 +1,10 @@
 import { execFile } from "node:child_process"
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 import { z } from "zod"
+import { createTemporaryDataDirectory } from "./data-storage"
 
 const run = promisify(execFile)
 
@@ -472,8 +472,13 @@ const samplePath = ({ id, file }: HarnessRuleSample) =>
  */
 export async function findSampleProblems(
   samples: readonly HarnessRuleSample[],
+  { projectDirectory = process.cwd() } = {},
 ) {
-  const workspace = await mkdtemp(join(tmpdir(), "review-findings-"))
+  // En .data/tmp con su PID dueño, para que data:clean lo recupere si la corrida se corta.
+  const workspace = await createTemporaryDataDirectory(
+    "review-findings-",
+    projectDirectory,
+  )
   try {
     const reports = await Promise.all(
       (["violating", "compliant"] as const).map(async (variant) => {

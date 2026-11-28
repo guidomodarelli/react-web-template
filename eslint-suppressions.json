@@ -1,0 +1,43 @@
+{
+  "scripts/check-cloudflare.test.ts": {
+    "review-findings/temporary-files-outside-data": {
+      "count": 1
+    }
+  },
+  "scripts/data-storage.test.ts": {
+    "review-findings/temporary-files-outside-data": {
+      "count": 1
+    },
+    "review-findings/test-body-logic": {
+      "count": 1
+    }
+  },
+  "scripts/data-storage.ts": {
+    "review-findings/boolean-mode-parameter": {
+      "count": 1
+    }
+  },
+  "scripts/deploy-cloudflare.test.ts": {
+    "review-findings/temporary-files-outside-data": {
+      "count": 1
+    }
+  },
+  "scripts/install-git-hooks.test.ts": {
+    "review-findings/temporary-files-outside-data": {
+      "count": 1
+    }
+  },
+  "scripts/neon-test-branches/neon-test-branches.test.ts": {
+    "review-findings/temporary-files-outside-data": {
+      "count": 1
+    },
+    "review-findings/test-body-logic": {
+      "count": 1
+    }
+  },
+  "scripts/terminal.ts": {
+    "review-findings/boolean-mode-parameter": {
+      "count": 1
+    }
+  }
+}

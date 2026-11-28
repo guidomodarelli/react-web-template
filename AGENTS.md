@@ -9,6 +9,18 @@
 - Usá las herramientas nativas disponibles para crear, enviar instrucciones, retomar y esperar a los subagentes. Si alcanzás el límite de concurrencia, encolá los cambios. Si la sesión carece de delegación, informalo y ejecutá los cambios secuencialmente.
 - El orquestador revisa los diffs, integra los resultados, verifica el conjunto y comunica el estado final. Los subagentes reportan sus archivos cambiados, pruebas y bloqueos al orquestador.
 
+## Reglas reutilizables y el template
+
+- Este repositorio es el template `guidomodarelli/react-web-template` o una aplicación creada a partir de él. Cuando el usuario dé una instrucción o una regla que sirva para otros proyectos (por ejemplo, limpiar datos locales o worktrees sin uso), aplicala en este repositorio y llevala también al template original con un PR propio. Si este repositorio es el template, alcanza con ese PR.
+- En el template, redactá la regla en forma genérica, sin el nombre, el dominio ni los datos de la aplicación donde surgió. Adaptá constantes, textos y ejemplos, y dejá fuera lo que solo tenga sentido en esa aplicación.
+
+## Interfaz
+
+- No uses tarjetas (`Card` ni contenedores visuales equivalentes) salvo como último recurso. Priorizá estructuras planas: encabezados, alineación, espaciado, listas, tablas y separadores discretos. Antes de introducir una tarjeta, justificá qué necesidad de uso no resuelve una estructura plana. La regla vale también al adaptar bloques de ReUI.
+- Usá componentes compartidos del proyecto para toda la interfaz. Importá las librerías externas solo dentro de un componente compartido y usá ese componente desde las páginas. Si un patrón ya existe, ajustalo en su implementación común; si está duplicado, extraelo y aplicalo en los lugares equivalentes.
+- Los popovers, menús desplegables, listas de selección y tooltips quedan por encima del contenido, la barra superior y los modales. Solo los cubren los diálogos que ellos mismos abren y los avisos flotantes. Usá la escala de capas `--layer-*` de `src/styles.css` desde los componentes compartidos, sin `z-index` propio por pantalla. Un popover siempre entra en el viewport: primero se reubica y, si no alcanza, su cuerpo hace scroll interno con encabezado y pie visibles.
+- Ante un problema visual, buscá la causa en los componentes y estilos compartidos y corregilo en la fuente reutilizable. Revisá cada cambio visible en el navegador, en escritorio y en móvil, con textos largos y estados límite, antes de darlo por terminado.
+
 ## Skills
 
 - Consultá [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) antes de implementar HTML, CSS o APIs del navegador.
@@ -33,6 +45,20 @@
 - Imponé invariantes, no implementaciones: una regla o una verificación automática exige un resultado observable (los datos externos se validan en el borde, una capa no importa a otra, un cambio entre capas tiene su e2e) y deja libre cómo lograrlo. No fijes una librería, un patrón ni una forma de escribir el código que el proyecto no haya decidido ya.
 - El lint verifica los límites de la arquitectura desde el primer archivo de cada capa (`scripts/lint/harness-rules.js`): `src/domain` no importa casos de uso, adaptadores, servidor, interfaz ni frameworks; `src/application` no importa adaptadores ni proveedores concretos; `src/components` toma de `src/server` y `src/adapters` solo tipos. Si un cambio necesita cruzar un límite, acordalo antes de relajar la regla.
 
+## Datos locales en `.data`
+
+- `.data/` está fuera de Git. `.data/dev` (datos de desarrollo), `.data/backups` y `.data/neon-test-branches.json` se conservan. `.data/test` guarda compilaciones y cachés de pruebas que se regeneran.
+- Los datos temporales van a `.data/tmp/<tarea>`, creados con `createTemporaryDataDirectory` de `scripts/data-storage.ts`, y se borran al terminar. Reutilizá una misma carpeta para compilaciones de comparación en vez de numerarlas.
+- Un proceso que sirve datos desde `.data` (por ejemplo, un servidor de pruebas que usa la compilación de `.data/test`) los marca con `registerDataOwner` y quita la marca al salir: `data:clean` no borra lo que tiene un proceso vivo, sin importar su antigüedad, y vuelve a revisarlo justo antes de borrar.
+- `bun run data:clean` lista y borra lo descartable. El pre-push falla si lo no persistente de `.data` supera `DATA_LIMIT_MB` (150 MB por defecto) y avisa si quedan restos viejos.
+
+## Ramas de prueba en Neon
+
+- Cada rama de Neon creada para probar una migración o un flujo cuesta mientras exista. Creala con `bun run db:branch:create <motivo>`, que le pone el prefijo `agent-` y un vencimiento en Neon. Si la creaste por otra vía (MCP de Neon, consola o `neonctl`), registrala enseguida con `bun run db:branch:register <id-de-rama>`.
+- Al terminar la prueba, aunque haya fallado, borrá la rama y corré `bun run db:branch:check`. La tarea no está terminada mientras el comando termine con un código distinto de 0. Usá `--json` para leer el resultado y el comando exacto de borrado de cada rama.
+- `bun run db:branch:check --delete --yes` borra solo las ramas registradas o con el prefijo `agent-`. Nunca borres la rama principal ni ramas del usuario sin ese prefijo.
+- Los comandos usan `NEON_API_KEY` y `NEON_PROJECT_ID` de `.env.local`. Si faltan, pedile al usuario que los cargue.
+
 ## Validación
 
 - Ejecutá `bun check`, `bun lint --type-aware`, `bun run check:review-findings`, `bun fmt --check`, `bun run test` y `bun run build`. Para aplicar formato usá `bun format`.
@@ -40,6 +66,7 @@
 - Usá `@golfo/rp` cuando el proyecto requiera releases versionados.
 - Landmines se ejecuta en las suites con `bun lint` para detectar aserciones condicionales, esperas fijas y mecanismos que ocultan pruebas inestables.
 - Escribí cada verificación automática nueva (regla de lint, script, mensaje de una aserción) para quien la va a corregir, persona o agente, con el formato `ERROR: <qué falló> POR QUÉ: <por qué importa> CÓMO: <cómo arreglarlo>`, y el archivo, la línea o el comando concreto.
+- `bun install` habilita el hook `pre-push` de `.githooks` (script `prepare`). El hook exige un checkout limpio en el commit que se sube y corre `bun run check:pre-push`: tamaño de `.data`, tipos, lint y tests. No lo saltees con `--no-verify`.
 
 ### Jerarquía de validación
 
@@ -69,3 +96,8 @@ Cada tipo de error nuevo que encuentra una revisión (Codex, Claude, una persona
 - **Cierre del hilo.** La respuesta al comentario de la revisión nombra la verificación que se agregó.
 - **Frecuencia.** `bun run report:review-findings` compara cuántas veces apareció cada tipo antes y después de su promoción. Si un tipo ya promovido vuelve a aparecer, sumá la ocurrencia: el control avisa y la verificación tiene que ampliarse para detectarlo.
 - **Control.** `bun run check:review-findings` valida el registro, comprueba que cada regla marque su muestra y no la corrección, y busca los errores promovidos en todo el código. Corre en CI en cada push y pull request, incluidos los commits que agrega un revisor automático.
+
+## Commits y pull requests
+
+- Autorización establecida por el usuario: al terminar un cambio pedido, commiteá, pusheá y abrí el PR sin preguntar. Gestionalo con el loop de Codex (`codex-autofix-loop`) hasta mergearlo con la review limpia y la CI en verde.
+- Si el PR trae migraciones de base de datos, aplicalas en producción después del merge: tomá antes un snapshot de Neon y verificá después con consultas de solo lectura.

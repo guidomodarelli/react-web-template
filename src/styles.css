@@ -13,6 +13,22 @@
   --color-invert-foreground: #fff;
 }
 
+:root {
+  /*
+   * Escala de capas compartida. Los popovers, menús y tooltips quedan por encima de la barra superior y de los
+   * modales; solo los cubren los diálogos que abren y los avisos flotantes. Usala desde los componentes
+   * compartidos con utilidades como `z-(--layer-popover)`, sin `z-index` propio por pantalla.
+   */
+  --layer-page-raised: 10;
+  --layer-page-floating: 20;
+  --layer-modal: 40;
+  --layer-topbar: 70;
+  --layer-drawer: 90;
+  --layer-popover: 100;
+  --layer-tooltip: 110;
+  --layer-notice: 120;
+}
+
 body {
   color: #19232c;
   background: #f3f4ee;

@@ -105,6 +105,23 @@
           "title": "describe cada problema con qué falló, por qué importa y cómo corregirlo"
         }
       ]
+    },
+    {
+      "id": "temporary-files-outside-data",
+      "errorType": "Un script o una prueba crea archivos temporales en el directorio temporal del sistema en vez de en .data/tmp.",
+      "occurrences": [],
+      "promotedAt": "2026-11-28T17:20:00Z",
+      "verifications": [
+        {
+          "kind": "lint",
+          "rule": "review-findings/temporary-files-outside-data"
+        },
+        {
+          "kind": "test",
+          "file": "scripts/review-findings.test.ts",
+          "title": "crea las muestras en .data/tmp del proyecto y las borra al terminar"
+        }
+      ]
     }
   ]
 }
