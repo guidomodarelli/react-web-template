@@ -8,6 +8,7 @@
 - Paralelizá cambios que pueden avanzar por separado. Si comparten archivos o un contrato que todavía está cambiando, ordená las entregas o asigná un único responsable de esas ediciones. Los subagentes informan al orquestador si detectan otro cambio para que decida la asignación.
 - Usá las herramientas nativas disponibles para crear, enviar instrucciones, retomar y esperar a los subagentes. Si alcanzás el límite de concurrencia, encolá los cambios. Si la sesión carece de delegación, informalo y ejecutá los cambios secuencialmente.
 - El orquestador revisa los diffs, integra los resultados, verifica el conjunto y comunica el estado final. Los subagentes reportan sus archivos cambiados, pruebas y bloqueos al orquestador.
+- Los cambios chicos y puntuales (una línea, un texto, un color) los hace el orquestador directamente: delegarlos cuesta más que hacerlos. Hacerlo directo no saltea nada: corré las mismas pruebas y verificaciones que correría un subagente. Si el cambio toca comportamiento, datos o un contrato, ya no es chico y se delega.
 
 ## Reglas reutilizables y el template
 
