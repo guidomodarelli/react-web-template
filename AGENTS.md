@@ -60,6 +60,12 @@
 - `bun run db:branch:check --delete --yes` borra solo las ramas registradas o con el prefijo `agent-`. Nunca borres la rama principal ni ramas del usuario sin ese prefijo.
 - Los comandos usan `NEON_API_KEY` y `NEON_PROJECT_ID` de `.env.local`. Si faltan, pedile al usuario que los cargue.
 
+## Ante un problema reportado: la causa raíz
+
+- Cuando el usuario cuenta un problema de cualquier tipo (lo describe, muestra una pantalla, una captura o un error), andá directo a la causa de origen y arreglala ahí, no el síntoma: reproducilo y seguí el flujo hasta la pieza que lo produce.
+- Al reportar el arreglo, explicá la causa con evidencia (archivo y línea, log, dato) y por qué el arreglo la elimina.
+- No apliques parches que tapen el síntoma (un fallback, un reintento, un valor por defecto, ocultar el error), ni como paso previo ni como contención.
+
 ## Validación
 
 - Ejecutá `bun check`, `bun lint --type-aware`, `bun run check:review-findings`, `bun fmt --check`, `bun run test` y `bun run build`. Para aplicar formato usá `bun format`.
