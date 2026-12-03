@@ -9,6 +9,7 @@
     "deploy": "bun scripts/deploy-cloudflare.ts",
     "format": "bun fmt",
     "test": "vitest run",
+    "test:shard": "vitest run --shard",
     "cf:types": "wrangler types",
     "shadcn": "shadcn",
     "setup:check": "bun scripts/check-cloudflare.ts",
