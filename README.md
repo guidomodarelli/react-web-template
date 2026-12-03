@@ -34,9 +34,36 @@ Usá la [guía de arquitectura hexagonal y aislamiento](docs/architecture.md) pa
 
 ## Hooks y datos locales
 
-`bun install` habilita el hook `pre-push` de `.githooks` con `git config core.hooksPath`, sin dependencias. Antes de subir, el hook exige un checkout limpio y corre `bun run check:pre-push`: revisa el tamaño de `.data` y ejecuta `bun check`, `bun lint --type-aware` y `bun run test`. Definí `GIT_HOOKS=0` al instalar para no habilitarlo.
+`bun install` habilita el hook `pre-push` de `.githooks` con `git config core.hooksPath`, sin dependencias. Antes de subir, el hook exige un checkout limpio y corre `bun run check:pre-push`: revisa el tamaño de `.data` y después ejecuta a la vez `bun check`, `bun lint --type-aware`, `bun run check:review-findings` y `bun run test`, cada uno en su proceso. Muestra cada chequeo al terminar (la salida completa solo de los que fallan, sin mezclarla con la de los otros) y un resumen con el tiempo en paralelo contra la suma en serie. Con `NO_COLOR`, sin terminal, en CI o dentro de un agente de IA la salida va en texto plano y sin spinner; Ctrl+C corta los chequeos junto con sus procesos hijos y sale con 130. Definí `GIT_HOOKS=0` al instalar para no habilitarlo.
 
 Guardá los datos locales de desarrollo en `.data/dev` y los temporales en `.data/tmp/<tarea>`. `bun run data:clean` lista las compilaciones, cachés y temporales sin uso con su tamaño y antigüedad, y los borra si confirmás (`-- --yes` borra sin preguntar y `-- --json` devuelve un informe). Nunca toca lo persistente ni lo que tenga un proceso activo. El pre-push falla si lo no persistente supera `DATA_LIMIT_MB` (150 MB por defecto; `0` desactiva el límite).
+
+## Pruebas
+
+`bun run test` corre Vitest con tres proyectos, cada uno con el entorno que necesita:
+
+- `tools`: las pruebas de `scripts/`, en node. Lanzan procesos reales (`bun`, `bun lint`), así que tienen timeouts más largos.
+- `logic`: la lógica pura de `src` (`*.test.ts`), en node y sin aislar archivos. Un archivo que necesite DOM, temporizadores o estado compartido va como `*.test.tsx`.
+- `components`: la interfaz (`*.test.tsx`), en jsdom.
+
+```sh
+bun run test                        # toda la suite
+bun run test --project components   # un proyecto
+bun run test:shard 1/2              # el shard 1 de 2
+```
+
+Un shard (`--shard=i/N`) corre una porción de los archivos, repartidos por un hash de su ruta. En CI (`.github/workflows/ci.yml`) los jobs corren en paralelo: tipos, lint y formato; hallazgos de revisión; build; y las pruebas en 2 shards. El job `CI` junta todos y falla si alguno no terminó bien. La preparación de cada job (Node, Bun e instalación con caché) está en `.github/actions/setup`. Para cambiar la cantidad de shards alcanza con la lista `matrix.shard` del workflow; elegila midiendo, porque el reparto es por ruta y no por duración.
+
+## Limpieza de worktrees
+
+Los agentes abren un worktree por tarea. Para cerrar los que ya terminaron (su PR se mergeó o se cerró, o sus commits ya están en `main`) se usa [`@golfo/cleaner`](https://github.com/guidomodarelli/golfo-cleaner):
+
+```sh
+bun run clean:worktrees:check   # muestra qué cerraría y por qué conserva el resto
+bun run clean:worktrees         # los cierra
+```
+
+Conserva el worktree principal, los que tuvieron actividad en los últimos 30 minutos, los que tienen un PR abierto y los que tienen cambios sin commitear. La rama y sus commits quedan: solo se borra la carpeta.
 
 ## Ramas de prueba en Neon
 
@@ -71,6 +98,9 @@ Para **Better Interfaces**, consultá [aifroui.dev/skills](https://aifroui.dev/s
 | `bun format`                     | Aplicar formato con Bun                                                                |
 | `bun fmt --check`                | Verificar formato                                                                      |
 | `bun run test`                   | Ejecutar Vitest                                                                        |
+| `bun run test:shard 1/2`         | Ejecutar un shard de Vitest                                                            |
+| `bun run check:pre-push`         | Validar antes de subir, con los chequeos en paralelo                                   |
+| `bun run clean:worktrees`        | Cerrar los worktrees terminados                                                        |
 | `bun run data:clean`             | Limpiar datos descartables de `.data`                                                  |
 | `bun run db:branch:check`        | Verificar ramas de prueba de Neon                                                      |
 
