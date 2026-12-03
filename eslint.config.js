@@ -9,6 +9,9 @@ export default [
       "worker-configuration.d.ts",
       "dist/**",
       ".wrangler/**",
+      // Datos locales fuera de Git: las muestras temporales que lintean los tests y check:review-findings
+      // viven en .data/tmp mientras corren, a la vez que el lint del repositorio en check:pre-push.
+      ".data/**",
     ],
   },
   ...createEslintConfig({

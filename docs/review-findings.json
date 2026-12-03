@@ -202,6 +202,25 @@
           "title": "marca una fecha de promoción movida a después de la de main y acepta volver a una anterior"
         }
       ]
+    },
+    {
+      "id": "repo-lint-sees-local-data",
+      "errorType": "El lint del repositorio recorre datos locales fuera de Git (.data), donde las pruebas y los controles dejan muestras temporales con errores mientras corren.",
+      "occurrences": [
+        {
+          "reviewer": "agent",
+          "url": "own review",
+          "at": "2026-12-03T03:17:40Z"
+        }
+      ],
+      "promotedAt": "2026-12-03T03:17:40Z",
+      "verifications": [
+        {
+          "kind": "test",
+          "file": "scripts/lint-config.test.ts",
+          "title": "el lint del repositorio ignora las muestras temporales de .data"
+        }
+      ]
     }
   ]
 }
