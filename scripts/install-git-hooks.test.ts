@@ -9,6 +9,14 @@ import { afterEach, expect, it } from "vitest"
 const script = fileURLToPath(new URL("./install-git-hooks.ts", import.meta.url))
 const repositories: string[] = []
 
+/**
+ * Entorno sin las variables `GIT_*` que git define al correr un hook (como `GIT_DIR` en un worktree): heredadas, los
+ * comandos de git de la prueba apuntarían al repositorio que corre el pre-push y no al temporal.
+ */
+const isolatedEnvironment = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
+)
+
 afterEach(() => {
   for (const repository of repositories.splice(0))
     rmSync(repository, { recursive: true, force: true })
@@ -17,7 +25,10 @@ afterEach(() => {
 function createRepository() {
   const repository = mkdtempSync(join(tmpdir(), "git-hooks-"))
   repositories.push(repository)
-  spawnSync("git", ["init", "--quiet"], { cwd: repository })
+  spawnSync("git", ["init", "--quiet"], {
+    cwd: repository,
+    env: isolatedEnvironment,
+  })
   return repository
 }
 
@@ -25,6 +36,7 @@ function readHooksPath(repository: string) {
   return spawnSync("git", ["config", "--local", "core.hooksPath"], {
     cwd: repository,
     encoding: "utf8",
+    env: isolatedEnvironment,
   }).stdout.trim()
 }
 
@@ -32,7 +44,7 @@ function runInstaller(repository: string, environment: NodeJS.ProcessEnv) {
   return spawnSync("bun", [script], {
     cwd: repository,
     encoding: "utf8",
-    env: { ...process.env, CI: "", GIT_HOOKS: "", ...environment },
+    env: { ...isolatedEnvironment, CI: "", GIT_HOOKS: "", ...environment },
   })
 }
 
