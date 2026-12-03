@@ -248,7 +248,12 @@ describe.skipIf(IS_WINDOWS)("cancelación en Unix", () => {
       const [finished] = await run.done
       const { gone } = await waitForWorkerExit(workerPid)
 
-      expect(finished.passed).toBe(false)
+      // El proceso principal ya había salido con 0: el resultado lo marca igual como cortado y no aprobado.
+      expect(finished).toMatchObject({
+        exitCode: 0,
+        cancelled: true,
+        passed: false,
+      })
       expect(
         gone,
         `el worker ${String(workerPid)} siguió vivo: cancel salteó el grupo porque su proceso principal ya había salido`,

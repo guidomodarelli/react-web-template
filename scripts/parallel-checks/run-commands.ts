@@ -17,7 +17,13 @@ export type ParallelCommand = {
 
 export type FinishedCommand = {
   command: ParallelCommand
+  /** Salió con 0 y no lo cortó una cancelación. */
   passed: boolean
+  /**
+   * Lo cortó `cancel()` antes de cerrar. Su proceso principal puede haber salido con 0 antes de la cancelación
+   * (un descendiente seguía con su salida abierta), así que el código de salida solo no alcanza para saberlo.
+   */
+  cancelled: boolean
   /** `null` si el proceso no arrancó o lo cortó una señal. */
   exitCode: number | null
   durationMs: number
@@ -47,6 +53,7 @@ export function runCommandsInParallel(
   },
 ): ParallelRun {
   const running = new Set<ChildProcess>()
+  const cancelledChildren = new WeakSet<ChildProcess>()
   const runs = commands.map(
     (command) =>
       new Promise<FinishedCommand>((resolve) => {
@@ -71,9 +78,11 @@ export function runCommandsInParallel(
           if (settled) return
           settled = true
           running.delete(child)
+          const cancelled = cancelledChildren.has(child)
           const finished = {
             command,
-            passed: exitCode === 0,
+            passed: exitCode === 0 && !cancelled,
+            cancelled,
             exitCode,
             durationMs: performance.now() - startedAt,
             output: Buffer.concat(chunks).toString("utf8") + extraOutput,
@@ -95,7 +104,10 @@ export function runCommandsInParallel(
   return {
     done: Promise.all(runs),
     cancel: () => {
-      for (const child of running) killProcessTree(child)
+      for (const child of running) {
+        cancelledChildren.add(child)
+        killProcessTree(child)
+      }
     },
   }
 }
