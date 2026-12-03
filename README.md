@@ -42,7 +42,7 @@ Guardá los datos locales de desarrollo en `.data/dev` y los temporales en `.dat
 
 `bun run lint:all` corre `golfo-lint all`, de [@golfo/lint](https://github.com/guidomodarelli/golfo-lint): el lint con el preset (`bun lint --type-aware`), código duplicado (jscpd), archivos, exports y dependencias sin uso (knip), ciclos y límites entre capas (dependency-cruiser), estilos (Stylelint), React (react-doctor), workflows de GitHub Actions (actionlint y zizmor) y secretos (gitleaks). Falla si alguno falla. Se llama `lint:all` y no `lint` porque Bun ejecuta un script `lint` del proyecto en lugar de su propio `bun lint`. Para correr uno solo: `bunx golfo-lint <análisis>` (por ejemplo `unused` o `workflows`).
 
-`knip.config.js` y `.dependency-cruiser.js` ajustan los valores compartidos a este proyecto (el módulo `cloudflare:workers`, los subcomandos de Bun, las partes de los componentes de ReUI y el árbol de rutas que genera TanStack Router), cada ajuste con su motivo. Las actions de los workflows van fijadas por SHA.
+knip usa la configuración compartida de @golfo/lint, sin `knip.config.js`: ya acepta el módulo `cloudflare:workers`, los subcomandos de Bun, las partes de los componentes de ReUI y los scripts que lanzan las pruebas. `.dependency-cruiser.js` solo le pasa el `tsconfig.json`; los módulos generados, como el árbol de rutas de TanStack Router, quedan fuera de los valores compartidos. Las actions de los workflows van fijadas por SHA.
 
 ## Pruebas
 
