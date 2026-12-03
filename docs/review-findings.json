@@ -77,10 +77,15 @@
           "reviewer": "codex",
           "url": "https://github.com/guidomodarelli/react-web-template/pull/4#discussion_r4728025176",
           "at": "2026-11-28T17:03:25Z"
+        },
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/12#discussion_r4779662799",
+          "at": "2026-12-03T03:50:20Z"
         }
       ],
       "promotedAt": "2026-11-28T17:07:30Z",
-      "extendedAt": ["2026-11-28T18:11:28Z"],
+      "extendedAt": ["2026-11-28T18:11:28Z", "2026-12-03T03:52:16Z"],
       "verifications": [
         {
           "kind": "test",
@@ -91,6 +96,16 @@
           "kind": "test",
           "file": "scripts/review-findings.test.ts",
           "title": "informa con qué, por qué y cómo un linter que no arranca o no devuelve JSON"
+        },
+        {
+          "kind": "test",
+          "file": "scripts/parallel-checks/parallel-checks.test.ts",
+          "title": "cuenta como fallido un comando que no arranca y dice qué falló, por qué importa y cómo seguir"
+        },
+        {
+          "kind": "test",
+          "file": "scripts/parallel-checks/parallel-checks.test.ts",
+          "title": "una cancelación que no corta el grupo dice qué falló, por qué importa y cómo seguir"
         }
       ]
     },
@@ -232,6 +247,63 @@
         }
       ],
       "extendedAt": ["2026-12-03T03:31:26Z"]
+    },
+    {
+      "id": "cancel-skips-orphan-group",
+      "errorType": "Cancelar un comando saltea su grupo de procesos porque su proceso principal ya salió, y un descendiente que sigue con la salida abierta queda vivo y la espera no termina.",
+      "occurrences": [
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/12#discussion_r4779521446",
+          "at": "2026-12-03T03:29:04Z"
+        }
+      ],
+      "promotedAt": "2026-12-03T03:42:35Z",
+      "verifications": [
+        {
+          "kind": "test",
+          "file": "scripts/parallel-checks/parallel-checks.test.ts",
+          "title": "cancel corta el grupo del comando aunque su proceso principal ya haya salido"
+        }
+      ]
+    },
+    {
+      "id": "cancel-ignores-sigterm",
+      "errorType": "Un script que lanza procesos en grupos propios solo se limpia con Ctrl+C (SIGINT): ante SIGTERM sale y deja esos procesos huérfanos.",
+      "occurrences": [
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/rumbora/pull/53#discussion_r4779335911",
+          "at": "2026-12-03T03:03:13Z"
+        }
+      ],
+      "promotedAt": "2026-12-03T03:42:35Z",
+      "verifications": [
+        {
+          "kind": "test",
+          "file": "scripts/parallel-checks/parallel-checks.test.ts",
+          "title": "SIGTERM al script corta los comandos con sus procesos hijos y sale con 143"
+        }
+      ]
+    },
+    {
+      "id": "cancelled-command-reported-passed",
+      "errorType": "Un comando cortado por una cancelación se informa como aprobado porque su proceso principal ya había salido con 0.",
+      "occurrences": [
+        {
+          "reviewer": "codex",
+          "url": "https://github.com/guidomodarelli/react-web-template/pull/12#discussion_r4779634799",
+          "at": "2026-12-03T03:45:59Z"
+        }
+      ],
+      "promotedAt": "2026-12-03T03:47:16Z",
+      "verifications": [
+        {
+          "kind": "test",
+          "file": "scripts/parallel-checks/parallel-checks.test.ts",
+          "title": "cancel corta el grupo del comando aunque su proceso principal ya haya salido"
+        }
+      ]
     }
   ]
 }

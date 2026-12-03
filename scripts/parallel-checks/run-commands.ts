@@ -93,7 +93,7 @@ export function runCommandsInParallel(
         child.once("error", (spawnError) => {
           finish(
             null,
-            `\nparallel-checks:spawn failed for «${command.id}» (${command.command}): ${spawnError.message}\n`,
+            `\n${spawnFailureMessage(command, spawnError.message)}\n`,
           )
         })
         child.once("close", (exitCode) => {
@@ -138,8 +138,31 @@ export function killProcessTree(child: ChildProcess) {
     // ESRCH: el grupo ya no tiene procesos. Cualquier otro error se informa con su contexto.
     if ((killError as NodeJS.ErrnoException).code !== "ESRCH")
       throw new Error(
-        `parallel-checks:killProcessTree failed for pid ${String(child.pid)}`,
+        killFailureMessage(
+          child.pid,
+          (killError as NodeJS.ErrnoException).code ?? "sin código",
+        ),
         { cause: killError },
       )
   }
+}
+
+/** Diagnóstico de un comando que no se pudo lanzar, con el formato de los controles del proyecto. */
+export function spawnFailureMessage(command: ParallelCommand, reason: string) {
+  const commandLine = [command.command, ...command.args].join(" ")
+  return (
+    `ERROR: parallel-checks no pudo lanzar «${command.id}» (${commandLine}): ${reason}. ` +
+    "POR QUÉ: sin ese chequeo la validación no puede confirmar que el cambio esté bien, así que cuenta como fallido. " +
+    `CÓMO: comprobá que \`${command.command}\` esté instalado y en el PATH (para bun, la versión de .bun-version) ` +
+    `y corré \`${commandLine}\` a mano para ver su error.`
+  )
+}
+
+/** Diagnóstico de una cancelación que no pudo cortar el grupo de procesos de un comando. */
+export function killFailureMessage(pid: number, code: string) {
+  return (
+    `ERROR: parallel-checks no pudo cortar el grupo de procesos ${String(pid)} (${code}). ` +
+    "POR QUÉ: sus procesos pueden seguir corriendo después de cancelar la validación. " +
+    `CÓMO: listá los procesos del grupo con \`ps -o pid,cmd -g ${String(pid)}\` y terminalos con \`kill -TERM -${String(pid)}\`.`
+  )
 }

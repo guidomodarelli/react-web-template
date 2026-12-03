@@ -9,7 +9,11 @@ import { describe, expect, it } from "vitest"
 import { createTemporaryDataDirectory } from "../data-storage"
 import { CANCEL_EXIT_CODES } from "./cancellation"
 import { formatDuration, renderStepLine, renderSummary } from "./report"
-import { runCommandsInParallel, type ParallelCommand } from "./run-commands"
+import {
+  killFailureMessage,
+  runCommandsInParallel,
+  type ParallelCommand,
+} from "./run-commands"
 
 const HAS_ESCAPE = /\u001b\[/u
 const WORKER_EXIT_DEADLINE_MS = 5_000
@@ -180,7 +184,7 @@ describe("runCommandsInParallel", () => {
     )
   })
 
-  it("cuenta como fallido, con el motivo, un comando que no arranca", async () => {
+  it("cuenta como fallido un comando que no arranca y dice qué falló, por qué importa y cómo seguir", async () => {
     const [finished] = await runCommandsInParallel(
       [
         {
@@ -195,7 +199,13 @@ describe("runCommandsInParallel", () => {
 
     expect(finished).toMatchObject({ passed: false, exitCode: null })
     expect(finished.output).toMatch(
-      /parallel-checks:spawn failed for «missing» \(comando-que-no-existe-en-ningun-path\)/u,
+      /^ERROR: parallel-checks no pudo lanzar «missing» \(comando-que-no-existe-en-ningun-path\): .+ POR QUÉ: .+ CÓMO: .*`comando-que-no-existe-en-ningun-path`/mu,
+    )
+  })
+
+  it("una cancelación que no corta el grupo dice qué falló, por qué importa y cómo seguir", () => {
+    expect(killFailureMessage(4321, "EPERM")).toMatch(
+      /^ERROR: .*4321 \(EPERM\)\. POR QUÉ: .+ CÓMO: .*kill -TERM -4321/u,
     )
   })
 
