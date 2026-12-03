@@ -103,15 +103,17 @@ export function runCommandsInParallel(
 /**
  * Termina un proceso con sus descendientes: en Windows con `taskkill /T`; en Unix mandando SIGTERM a todo su
  * grupo de procesos (pid negativo).
+ *
+ * En Unix se señala el grupo aunque el proceso principal ya haya salido: un descendiente que hereda su stdout o
+ * su stderr deja el comando sin `close` (sigue en `running`) y, si se lo salteara, quedaría vivo y `done` no
+ * resolvería nunca. El grupo sigue existiendo mientras quede un miembro, así que la señal lo alcanza. En Windows
+ * `taskkill /T` recorre el árbol desde un proceso vivo: con el principal ya terminado no hay árbol que recorrer y
+ * su pid podría ser de otro proceso.
  */
 export function killProcessTree(child: ChildProcess) {
-  if (
-    child.pid === undefined ||
-    child.exitCode !== null ||
-    child.signalCode !== null
-  )
-    return
+  if (child.pid === undefined) return
   if (IS_WINDOWS) {
+    if (child.exitCode !== null || child.signalCode !== null) return
     spawnSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], {
       stdio: "ignore",
       windowsHide: true,
@@ -121,7 +123,7 @@ export function killProcessTree(child: ChildProcess) {
   try {
     process.kill(-child.pid, "SIGTERM")
   } catch (killError) {
-    // ESRCH: el grupo terminó entre el chequeo y la señal. Cualquier otro error se informa con su contexto.
+    // ESRCH: el grupo ya no tiene procesos. Cualquier otro error se informa con su contexto.
     if ((killError as NodeJS.ErrnoException).code !== "ESRCH")
       throw new Error(
         `parallel-checks:killProcessTree failed for pid ${String(child.pid)}`,

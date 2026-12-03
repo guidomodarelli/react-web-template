@@ -5,6 +5,11 @@ import {
   formatEntryRow,
 } from "./data-storage"
 import {
+  CANCEL_EXIT_CODES,
+  listenForCancellation,
+  type CancelSignal,
+} from "./parallel-checks/cancellation"
+import {
   runCommandsInParallel,
   type ParallelCommand,
 } from "./parallel-checks/run-commands"
@@ -50,7 +55,6 @@ const checks: ParallelCommand[] = [
 
 const TOTAL_STEPS = checks.length + 1
 const EXIT_FAILED = 1
-const EXIT_CANCELLED = 130
 const DATA_CLEAN_COMMAND = "bun run data:clean"
 const LARGEST_ENTRIES_SHOWN = 5
 
@@ -103,8 +107,11 @@ async function checkDataGrowth() {
 }
 
 /** Corre los chequeos a la vez, muestra cada uno al terminar y devuelve cómo terminaron. */
-async function runChecks(): Promise<"passed" | "failed" | "cancelled"> {
-  const cancellation = { requested: false }
+async function runChecks(): Promise<
+  | { outcome: "passed" | "failed" }
+  | { outcome: "cancelled"; signal: CancelSignal }
+> {
+  const cancellation: { signal?: CancelSignal } = {}
   const mode: OutputMode = supportsColor(process.stdout) ? "color" : "plain"
   const animate =
     mode === "color" && !isContinuousIntegration() && !isUnderAgent()
@@ -118,8 +125,8 @@ async function runChecks(): Promise<"passed" | "failed" | "cancelled"> {
     cwd: process.cwd(),
     env: process.env,
     onFinish: ({ command, passed, durationMs, output }) => {
-      // Tras Ctrl+C, los chequeos cortados no son fallas: no se informan uno por uno.
-      if (cancellation.requested) return
+      // Tras una cancelación, los chequeos cortados no son fallas: no se informan uno por uno.
+      if (cancellation.signal) return
       pending.delete(command.id)
       finishedCount++
       stopProgress()
@@ -143,17 +150,17 @@ async function runChecks(): Promise<"passed" | "failed" | "cancelled"> {
         animate && pending.size > 0 ? showProgress(pendingLabels) : () => {}
     },
   })
-  // Ctrl+C corta los chequeos con sus procesos hijos (workers de Vitest, linter) y restaura el cursor; `done`
-  // resuelve cuando terminan de cerrarse.
-  const cancel = () => {
-    cancellation.requested = true
+  // Ctrl+C (SIGINT) o SIGTERM cortan los chequeos con sus procesos hijos (workers de Vitest, linter) y restauran
+  // el cursor; `done` resuelve cuando terminan de cerrarse.
+  const stopListening = listenForCancellation((signal) => {
+    cancellation.signal = signal
     stopProgress()
     run.cancel()
-  }
-  process.once("SIGINT", cancel)
+  })
   const results = await run.done
-  process.off("SIGINT", cancel)
-  if (cancellation.requested) return "cancelled"
+  stopListening()
+  if (cancellation.signal)
+    return { outcome: "cancelled", signal: cancellation.signal }
   console.log(
     "\n" +
       renderSummary(
@@ -167,7 +174,9 @@ async function runChecks(): Promise<"passed" | "failed" | "cancelled"> {
         mode,
       ),
   )
-  return results.every((result) => result.passed) ? "passed" : "failed"
+  return {
+    outcome: results.every((result) => result.passed) ? "passed" : "failed",
+  }
 }
 
 console.log(color("Validación antes de subir cambios", "heading"))
@@ -183,19 +192,19 @@ try {
   process.exitCode = EXIT_FAILED
 }
 if (!process.exitCode) {
-  const outcome = await runChecks()
-  if (outcome === "passed")
+  const result = await runChecks()
+  if (result.outcome === "passed")
     console.log(
       color("✓ Validación terminada. Git puede continuar.", "success"),
     )
-  else if (outcome === "cancelled") {
+  else if (result.outcome === "cancelled") {
     console.error(
       color(
         "✗ Validación cancelada: se cortaron los chequeos que seguían corriendo. Git no subió los cambios.",
         "error",
       ),
     )
-    process.exitCode = EXIT_CANCELLED
+    process.exitCode = CANCEL_EXIT_CODES[result.signal]
   } else {
     console.error(color("✗ Git no subió los cambios.", "error"))
     process.exitCode = EXIT_FAILED

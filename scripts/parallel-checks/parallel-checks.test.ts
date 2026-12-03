@@ -1,13 +1,50 @@
 // @vitest-environment node
+import { spawn } from "node:child_process"
 import { readFileSync } from "node:fs"
+import { readFile, rm } from "node:fs/promises"
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { stripVTControlCharacters } from "node:util"
 import { describe, expect, it } from "vitest"
+import { createTemporaryDataDirectory } from "../data-storage"
+import { CANCEL_EXIT_CODES } from "./cancellation"
 import { formatDuration, renderStepLine, renderSummary } from "./report"
 import { runCommandsInParallel, type ParallelCommand } from "./run-commands"
 
 const HAS_ESCAPE = /\u001b\[/u
 const WORKER_EXIT_DEADLINE_MS = 5_000
 const POLL_INTERVAL_MS = 50
+/** Los grupos de procesos y el manejo de SIGTERM existen solo en Unix; en Windows cancelar usa `taskkill /T`. */
+const IS_WINDOWS = process.platform === "win32"
+
+/**
+ * Script de un comando que abre un worker que queda vivo por su cuenta y escribe su pid en `pidFile`. Con
+ * `inheritOutput`, el worker hereda la salida del comando y el comando sale enseguida: su pipe queda abierto.
+ */
+function spawnsWorkerScript(
+  pidFile: string,
+  { inheritOutput }: { inheritOutput: boolean },
+) {
+  return [
+    "const { spawn } = require('node:child_process');",
+    "const { writeFileSync } = require('node:fs');",
+    `const worker = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: ${inheritOutput ? "'inherit'" : "'ignore'"} });`,
+    `writeFileSync(${JSON.stringify(pidFile)}, String(worker.pid));`,
+    inheritOutput ? "process.exit(0);" : "setInterval(() => {}, 1000);",
+  ].join("\n")
+}
+
+/** Espera a que el comando escriba el pid de su worker. */
+async function readWorkerPid(pidFile: string) {
+  const deadline = Date.now() + WORKER_EXIT_DEADLINE_MS
+  let content = ""
+  while (!content && Date.now() < deadline) {
+    content = await readFile(pidFile, "utf8").catch(() => "")
+    if (!content)
+      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS))
+  }
+  return Number(content)
+}
 
 /** Un comando que corre un script de node con el mismo ejecutable que estas pruebas. */
 const nodeCommand = (id: string, script: string): ParallelCommand => ({
@@ -42,7 +79,11 @@ function isAlive(pid: number) {
  * mata para no dejarlo colgado y devuelve que sobrevivió.
  */
 async function waitForReportedWorker(output: string) {
-  const workerPid = Number(/worker:(\d+)/u.exec(output)?.[1] ?? 0)
+  return waitForWorkerExit(Number(/worker:(\d+)/u.exec(output)?.[1] ?? 0))
+}
+
+/** Espera a que el worker termine; si sigue vivo al vencer el plazo, lo mata y devuelve que sobrevivió. */
+async function waitForWorkerExit(workerPid: number) {
   if (workerPid <= 0) return { workerPid, gone: false }
   const deadline = Date.now() + WORKER_EXIT_DEADLINE_MS
   while (isAlive(workerPid) && Date.now() < deadline)
@@ -184,5 +225,75 @@ describe("runCommandsInParallel", () => {
       gone,
       `el worker ${String(workerPid)} siguió vivo después de cancelar`,
     ).toBe(true)
+  })
+})
+
+describe.skipIf(IS_WINDOWS)("cancelación en Unix", () => {
+  it("cancel corta el grupo del comando aunque su proceso principal ya haya salido", async () => {
+    const directory = await createTemporaryDataDirectory("parallel-checks-")
+    try {
+      const pidFile = join(directory, "worker.pid")
+      const run = runCommandsInParallel(
+        [
+          nodeCommand(
+            "leader-exits",
+            spawnsWorkerScript(pidFile, { inheritOutput: true }),
+          ),
+        ],
+        { cwd: process.cwd(), env: process.env },
+      )
+      const workerPid = await readWorkerPid(pidFile)
+      run.cancel()
+
+      const [finished] = await run.done
+      const { gone } = await waitForWorkerExit(workerPid)
+
+      expect(finished.passed).toBe(false)
+      expect(
+        gone,
+        `el worker ${String(workerPid)} siguió vivo: cancel salteó el grupo porque su proceso principal ya había salido`,
+      ).toBe(true)
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+
+  it("SIGTERM al script corta los comandos con sus procesos hijos y sale con 143", async () => {
+    const directory = await createTemporaryDataDirectory("parallel-checks-")
+    try {
+      const pidFile = join(directory, "worker.pid")
+      const moduleUrl = (file: string) =>
+        pathToFileURL(join(import.meta.dirname, file)).href
+      // Un script mínimo que corre un comando como lo hace check:pre-push y se cancela con las mismas señales.
+      const runner = [
+        `import { runCommandsInParallel } from ${JSON.stringify(moduleUrl("run-commands.ts"))}`,
+        `import { CANCEL_EXIT_CODES, listenForCancellation } from ${JSON.stringify(moduleUrl("cancellation.ts"))}`,
+        `const run = runCommandsInParallel([{ id: "with-worker", label: "Con worker", command: ${JSON.stringify(process.execPath)}, args: ["-e", ${JSON.stringify(spawnsWorkerScript(pidFile, { inheritOutput: false }))}] }], { cwd: process.cwd(), env: process.env })`,
+        "let cancelledBy",
+        "const stopListening = listenForCancellation((signal) => { cancelledBy = signal; run.cancel() })",
+        "await run.done",
+        "stopListening()",
+        "process.exitCode = cancelledBy ? CANCEL_EXIT_CODES[cancelledBy] : 1",
+      ].join("\n")
+      const script = spawn("bun", ["-e", runner], { stdio: "ignore" })
+      const exited = new Promise<number | null>((resolve) =>
+        script.once("close", (exitCode) => {
+          resolve(exitCode)
+        }),
+      )
+      const workerPid = await readWorkerPid(pidFile)
+      script.kill("SIGTERM")
+
+      const exitCode = await exited
+      const { gone } = await waitForWorkerExit(workerPid)
+
+      expect(exitCode).toBe(CANCEL_EXIT_CODES.SIGTERM)
+      expect(
+        gone,
+        `el worker ${String(workerPid)} siguió vivo después de mandarle SIGTERM al script`,
+      ).toBe(true)
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
   })
 })
