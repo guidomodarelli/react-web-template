@@ -38,6 +38,22 @@ function spawnsWorkerScript(
   ].join("\n")
 }
 
+/**
+ * Mensaje de la aserción de un worker que sobrevivió a una cancelación: qué pasó, por qué importa y qué revisar.
+ * `waitForWorkerExit` ya lo mató con SIGKILL, así que la prueba no deja procesos colgados.
+ */
+function workerSurvivedMessage(
+  workerPid: number,
+  trigger: string,
+  fix: string,
+) {
+  return (
+    `ERROR: el worker ${String(workerPid)} siguió vivo después de ${trigger}. ` +
+    "POR QUÉ: una validación cancelada que deja procesos huérfanos sigue consumiendo CPU y puede tomar archivos " +
+    `de la próxima corrida. CÓMO: ${fix}`
+  )
+}
+
 /** Espera a que el comando escriba el pid de su worker. */
 async function readWorkerPid(pidFile: string) {
   const deadline = Date.now() + WORKER_EXIT_DEADLINE_MS
@@ -229,11 +245,18 @@ describe("runCommandsInParallel", () => {
     expect(finished.passed).toBe(false)
     expect(
       workerPid,
-      `el comando no informó el pid del worker: ${finished.output}`,
+      "ERROR: el comando de prueba no informó el pid de su worker " +
+        `(salida: ${finished.output.slice(0, 200)}). POR QUÉ: sin ese pid la prueba no puede comprobar que ` +
+        "cancel() cortó los procesos hijos. CÓMO: revisá que el script `spawnsWorker` de " +
+        "scripts/parallel-checks/parallel-checks.test.ts imprima `worker:<pid>` antes de quedarse esperando.",
     ).toBeGreaterThan(0)
     expect(
       gone,
-      `el worker ${String(workerPid)} siguió vivo después de cancelar`,
+      workerSurvivedMessage(
+        workerPid,
+        "cancel()",
+        "revisá killProcessTree en scripts/parallel-checks/run-commands.ts (taskkill /T en Windows, kill(-pid) del grupo en Unix).",
+      ),
     ).toBe(true)
   })
 })
@@ -266,7 +289,11 @@ describe.skipIf(IS_WINDOWS)("cancelación en Unix", () => {
       })
       expect(
         gone,
-        `el worker ${String(workerPid)} siguió vivo: cancel salteó el grupo porque su proceso principal ya había salido`,
+        workerSurvivedMessage(
+          workerPid,
+          "cancel() con el proceso principal ya terminado",
+          "killProcessTree en scripts/parallel-checks/run-commands.ts tiene que señalar el grupo en Unix aunque el proceso principal haya salido, mientras el comando no cerró.",
+        ),
       ).toBe(true)
     } finally {
       await rm(directory, { recursive: true, force: true })
@@ -302,10 +329,19 @@ describe.skipIf(IS_WINDOWS)("cancelación en Unix", () => {
       const exitCode = await exited
       const { gone } = await waitForWorkerExit(workerPid)
 
-      expect(exitCode).toBe(CANCEL_EXIT_CODES.SIGTERM)
+      expect(
+        exitCode,
+        "ERROR: el script no salió con 143 tras SIGTERM. POR QUÉ: un gestor de procesos que lo cancela no sabe si " +
+          "la validación se cortó o falló. CÓMO: usá CANCEL_EXIT_CODES de scripts/parallel-checks/cancellation.ts " +
+          "como código de salida de la señal recibida.",
+      ).toBe(CANCEL_EXIT_CODES.SIGTERM)
       expect(
         gone,
-        `el worker ${String(workerPid)} siguió vivo después de mandarle SIGTERM al script`,
+        workerSurvivedMessage(
+          workerPid,
+          "mandarle SIGTERM al script",
+          "revisá que listenForCancellation (scripts/parallel-checks/cancellation.ts) escuche SIGTERM y llame a run.cancel().",
+        ),
       ).toBe(true)
     } finally {
       await rm(directory, { recursive: true, force: true })
