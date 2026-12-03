@@ -29,7 +29,7 @@
     "clean:worktrees:check": "cleaner finished-worktrees --dry-run"
   },
   "devDependencies": {
-    "@babel/core": "8.1.3",
+    "@babel/core": "8.1.4",
     "@cloudflare/vite-plugin": "1.70.1",
     "@golfo/cleaner": "1.1.0",
     "@golfo/lint": "0.4.1",
