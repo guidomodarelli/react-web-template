@@ -1,5 +1,9 @@
 name: CI
 
+# Valida cada push y cada pull request en jobs paralelos: tipos y formato; los análisis de @golfo/lint (lint,
+# duplicados, código sin uso, arquitectura, estilos, React, workflows y secretos); hallazgos de revisión; build; y
+# las pruebas partidas en shards de Vitest. El job `ci` junta todos y falla si alguno no terminó bien: es el check
+# que resume el estado del cambio. La preparación (Node, Bun e instalación) está en .github/actions/setup.
 on:
   push:
   pull_request:
@@ -7,48 +11,118 @@ on:
 permissions:
   contents: read
 
+# Un push nuevo a la misma rama cancela la corrida anterior de pull request, que ya quedó vieja. El evento va en
+# el grupo para que la corrida de push y la de pull request de un mismo commit no se cancelen entre sí.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  validate:
+  static:
+    name: Tipos y formato
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # check:review-findings compara las fechas de promoción del registro con las de origin/main.
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-      # La versión de .bun-version es un canary sin release en GitHub: se descarga su binario publicado, con la
-      # suma SHA-512 fijada, sin pasar por npm. Al cambiar .bun-version, actualizá la URL y la suma.
-      - name: Preparar Bun con el linter
-        env:
-          BUN_VERSION: 1.4.5-canary.20261123.1
-          BUN_TARBALL: https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.4.5-canary.20261123.1.tgz
-          BUN_SHA512: 3tF+BRHwn3XsbB8vptnHICr0/mA3iav00/sch1OhT609c0p3XYIUNT8JMxE+PdCAQX5iXzXtKyjjp+DJz7dSsg==
-        run: |
-          set -euo pipefail
-          if [ "$(cat .bun-version)" != "$BUN_VERSION" ]; then
-            echo "::error::ERROR: .bun-version no coincide con BUN_VERSION del workflow. POR QUÉ: la suma fijada es de otra versión. CÓMO: actualizá BUN_VERSION, BUN_TARBALL y BUN_SHA512 en .github/workflows/ci.yml."
-            exit 1
-          fi
-          curl --fail --silent --show-error --location --retry 3 "$BUN_TARBALL" --output "$RUNNER_TEMP/bun.tgz"
-          actual="$(openssl dgst -sha512 -binary "$RUNNER_TEMP/bun.tgz" | base64 -w0)"
-          if [ "$actual" != "$BUN_SHA512" ]; then
-            echo "::error::ERROR: la suma SHA-512 de $BUN_TARBALL no coincide. POR QUÉ: el binario podría no ser el publicado. CÓMO: revisá la URL y la suma del registro antes de cambiarlas."
-            exit 1
-          fi
-          mkdir -p "$RUNNER_TEMP/bun"
-          tar -xzf "$RUNNER_TEMP/bun.tgz" -C "$RUNNER_TEMP/bun"
-          chmod +x "$RUNNER_TEMP/bun/package/bin/bun"
-          echo "$RUNNER_TEMP/bun/package/bin" >> "$GITHUB_PATH"
-      - run: bun --version && bun lint --help > /dev/null
-      - run: bun install --frozen-lockfile
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - run: bun run cf:types
       - run: bun check
-      - run: bun lint --type-aware
+      - run: bun fmt --check
+
+  # `golfo-lint all` corre todos los análisis que aplican al proyecto, también el lint (`bun lint --type-aware`):
+  # por eso no hay otro paso de lint. actionlint y zizmor se ejecutan con uvx y gitleaks es un binario aparte.
+  golfo-lint:
+    name: Análisis de @golfo/lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # gitleaks revisa todo el historial, no solo el último commit.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - name: Instalar gitleaks
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          set -euo pipefail
+          tarball="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location --retry 3             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"             --output "$tarball"
+          if ! echo "$GITLEAKS_SHA256  $tarball" | sha256sum --check --status; then
+            echo "::error::ERROR: la suma SHA-256 de gitleaks ${GITLEAKS_VERSION} no coincide. POR QUÉ: el binario podría no ser el publicado. CÓMO: revisá la versión y la suma en el archivo de checksums de su release antes de cambiarlas."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf "$tarball" -C "$RUNNER_TEMP/gitleaks" gitleaks
+          echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
+      - run: bun run cf:types
+      - run: bun run lint:all
+
+  review-findings:
+    name: Hallazgos de revisión
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          # check:review-findings compara las fechas de promoción del registro con las de origin/main.
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - run: bun run cf:types
       - run: bun run check:review-findings
         env:
           NO_COLOR: "1"
-      - run: bun fmt --check
-      - run: bun run test
+
+  # Vitest reparte los archivos entre shards por un hash de su ruta, no por duración. Con 2 shards el más lento
+  # tardó 7,6 s contra 10,5 s de la suite entera; con 3, el tercero quedaba casi vacío y el más lento no bajaba.
+  # Para cambiar la cantidad alcanza con la lista: el total sale de strategy.job-total.
+  tests:
+    name: Pruebas (shard ${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: bun run test:shard ${{ matrix.shard }}/${{ strategy.job-total }}
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - run: bun run build
+
+  # Junta los anteriores: falla si alguno falló, se canceló o se salteó.
+  ci:
+    name: CI
+    if: always()
+    needs: [static, golfo-lint, review-findings, tests, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Revisar el resultado de cada job
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          failed=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result != "success") | .key] | join(", ")')
+          if [ -n "$failed" ]; then
+            echo "::error::ERROR: fallaron o no terminaron: $failed. POR QUÉ: el cambio no pasó toda la validación. CÓMO: abrí el job que falló, corregí la causa y volvé a subir."
+            exit 1
+          fi

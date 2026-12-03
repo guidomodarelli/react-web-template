@@ -24,6 +24,10 @@ export default [
       "dist/**",
       ".wrangler/**",
       "node_modules/**",
+      // Datos locales fuera de Git: el escaneo del repositorio en check:review-findings corre a la vez que las
+      // pruebas que dejan muestras con errores en .data/tmp. Las muestras se siguen linteando, porque ese lint
+      // corre con su propia carpeta como directorio de trabajo y para él no están bajo .data.
+      ".data/**",
     ],
   },
   ...parsing,

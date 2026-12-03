@@ -40,6 +40,82 @@ const registry = (findings: unknown[]) => ({
 })
 let root = ""
 
+const sampleRule = "review-findings/test-body-logic"
+const loopSample =
+  'import { expect, it } from "vitest"\nit("suma", () => {\n  for (const value of [1]) expect(value).toBe(1)\n})\n'
+const flatSample =
+  'import { expect, it } from "vitest"\nit("suma", () => {\n  expect(1).toBe(1)\n})\n'
+
+/** Lintea una muestra en un proyecto temporal propio y devuelve lo que quedó en su `.data/tmp`. */
+async function lintSampleInOwnProject() {
+  const project = await createTemporaryDataDirectory("review-samples-")
+  try {
+    await findSampleProblems(
+      [
+        {
+          id: "located",
+          rule: sampleRule,
+          file: "src/sample.test.ts",
+          violating: loopSample,
+          compliant: flatSample,
+        },
+      ],
+      { projectDirectory: project },
+    )
+    return await readdir(join(project, ".data", "tmp"))
+  } finally {
+    await rm(project, { recursive: true, force: true })
+  }
+}
+
+type SampleProblems = Awaited<ReturnType<typeof findSampleProblems>>
+const sampleRuns: {
+  ruleProblems: SampleProblems
+  unparsableProblems: SampleProblems
+  leftovers: string[]
+} = { ruleProblems: [], unparsableProblems: [], leftovers: [] }
+
+// Cada corrida de muestras lanza `bun lint` (~4,5 s): las tres arrancan juntas en un solo hook en vez de una
+// detrás de otra, y cada una trabaja en su propia carpeta temporal.
+beforeAll(async () => {
+  const [ruleProblems, unparsableProblems, leftovers] = await Promise.all([
+    findSampleProblems([
+      {
+        id: "well-formed",
+        rule: sampleRule,
+        file: "src/sample.test.ts",
+        violating: loopSample,
+        compliant: flatSample,
+      },
+      {
+        id: "never-fires",
+        rule: sampleRule,
+        file: "src/sample.test.ts",
+        violating: flatSample,
+        compliant: flatSample,
+      },
+      {
+        id: "overreaches",
+        rule: sampleRule,
+        file: "src/sample.test.ts",
+        violating: loopSample,
+        compliant: loopSample,
+      },
+    ]),
+    findSampleProblems([
+      {
+        id: "unparsable",
+        rule: sampleRule,
+        file: "src/sample.test.ts",
+        violating: loopSample,
+        compliant: "export const =\n",
+      },
+    ]),
+    lintSampleInOwnProject(),
+  ])
+  Object.assign(sampleRuns, { ruleProblems, unparsableProblems, leftovers })
+})
+
 beforeEach(async () => {
   root = await createTemporaryDataDirectory("review-registry-")
   await mkdir(join(root, "src"), { recursive: true })
@@ -186,43 +262,14 @@ it("lista los hallazgos pendientes con su motivo", () => {
 })
 
 describe("muestras de las reglas", () => {
-  const rule = "review-findings/test-body-logic"
-  const loop =
-    'import { expect, it } from "vitest"\nit("suma", () => {\n  for (const value of [1]) expect(value).toBe(1)\n})\n'
-  const flat =
-    'import { expect, it } from "vitest"\nit("suma", () => {\n  expect(1).toBe(1)\n})\n'
-  let problems: Awaited<ReturnType<typeof findSampleProblems>> = []
-
-  // Lintear las muestras lleva unos segundos, así que corre una sola vez para los casos del bloque.
-  beforeAll(async () => {
-    problems = await findSampleProblems([
-      {
-        id: "well-formed",
-        rule,
-        file: "src/sample.test.ts",
-        violating: loop,
-        compliant: flat,
-      },
-      {
-        id: "never-fires",
-        rule,
-        file: "src/sample.test.ts",
-        violating: flat,
-        compliant: flat,
-      },
-      {
-        id: "overreaches",
-        rule,
-        file: "src/sample.test.ts",
-        violating: loop,
-        compliant: loop,
-      },
-    ])
-  })
+  const rule = sampleRule
 
   it("detecta una muestra que su regla no marca y otra corregida que marca de más", () => {
     expect(
-      problems.map(({ findingId, what }) => ({ findingId, what })),
+      sampleRuns.ruleProblems.map(({ findingId, what }) => ({
+        findingId,
+        what,
+      })),
     ).toEqual([
       {
         findingId: "never-fires",
@@ -285,24 +332,8 @@ it("cuenta las ocurrencias de cada tipo antes y después de su promoción", () =
 })
 
 describe("muestra que no se puede leer", () => {
-  const loop =
-    'import { expect, it } from "vitest"\nit("suma", () => {\n  for (const value of [1]) expect(value).toBe(1)\n})\n'
-  let problems: Awaited<ReturnType<typeof findSampleProblems>> = []
-
-  beforeAll(async () => {
-    problems = await findSampleProblems([
-      {
-        id: "unparsable",
-        rule: "review-findings/test-body-logic",
-        file: "src/sample.test.ts",
-        violating: loop,
-        compliant: "export const =\n",
-      },
-    ])
-  })
-
   it("rechaza una muestra que no se puede leer en vez de tomarla como corregida", () => {
-    expect(problems).toEqual([
+    expect(sampleRuns.unparsableProblems).toEqual([
       {
         findingId: "unparsable",
         what: expect.stringMatching(
@@ -367,33 +398,8 @@ it("describe cada problema con qué falló, por qué importa y cómo corregirlo"
 })
 
 describe("ubicación de las muestras", () => {
-  let leftovers: string[] = []
-
-  beforeAll(async () => {
-    const project = await createTemporaryDataDirectory("review-samples-")
-    try {
-      await findSampleProblems(
-        [
-          {
-            id: "located",
-            rule: "review-findings/test-body-logic",
-            file: "src/sample.test.ts",
-            violating:
-              'import { expect, it } from "vitest"\nit("suma", () => {\n  for (const value of [1]) expect(value).toBe(1)\n})\n',
-            compliant:
-              'import { expect, it } from "vitest"\nit("suma", () => {\n  expect(1).toBe(1)\n})\n',
-          },
-        ],
-        { projectDirectory: project },
-      )
-      leftovers = await readdir(join(project, ".data", "tmp"))
-    } finally {
-      await rm(project, { recursive: true, force: true })
-    }
-  })
-
   it("crea las muestras en .data/tmp del proyecto y las borra al terminar", () => {
-    expect(leftovers).toEqual([])
+    expect(sampleRuns.leftovers).toEqual([])
   })
 })
 

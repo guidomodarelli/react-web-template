@@ -1,0 +1,47 @@
+name: Preparar el proyecto
+description: >-
+  Prepara Node, el Bun fijado en .bun-version (con su linter) y las dependencias del lockfile, con la caché de
+  instalación de Bun. Requiere el checkout previo.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version: "22"
+    # La versión de .bun-version es un canary sin release en GitHub: se descarga su binario publicado, con la
+    # suma SHA-512 fijada, sin pasar por npm. Al cambiar .bun-version, actualizá la URL y la suma.
+    - name: Preparar Bun con el linter
+      shell: bash
+      env:
+        BUN_VERSION: 1.4.5-canary.20261123.1
+        BUN_TARBALL: https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.4.5-canary.20261123.1.tgz
+        BUN_SHA512: 3tF+BRHwn3XsbB8vptnHICr0/mA3iav00/sch1OhT609c0p3XYIUNT8JMxE+PdCAQX5iXzXtKyjjp+DJz7dSsg==
+      run: |
+        set -euo pipefail
+        if [ "$(cat .bun-version)" != "$BUN_VERSION" ]; then
+          echo "::error::ERROR: .bun-version no coincide con BUN_VERSION de la action de preparación. POR QUÉ: la suma fijada es de otra versión. CÓMO: actualizá BUN_VERSION, BUN_TARBALL y BUN_SHA512 en .github/actions/setup/action.yml."
+          exit 1
+        fi
+        curl --fail --silent --show-error --location --retry 3 "$BUN_TARBALL" --output "$RUNNER_TEMP/bun.tgz"
+        actual="$(openssl dgst -sha512 -binary "$RUNNER_TEMP/bun.tgz" | base64 -w0)"
+        if [ "$actual" != "$BUN_SHA512" ]; then
+          echo "::error::ERROR: la suma SHA-512 de $BUN_TARBALL no coincide. POR QUÉ: el binario podría no ser el publicado. CÓMO: revisá la URL y la suma del registro antes de cambiarlas."
+          exit 1
+        fi
+        mkdir -p "$RUNNER_TEMP/bun"
+        tar -xzf "$RUNNER_TEMP/bun.tgz" -C "$RUNNER_TEMP/bun"
+        chmod +x "$RUNNER_TEMP/bun/package/bin/bun"
+        echo "$RUNNER_TEMP/bun/package/bin" >> "$GITHUB_PATH"
+    - name: Comprobar Bun y su linter
+      shell: bash
+      run: bun --version && bun lint --help > /dev/null
+    # Cada job instala por su cuenta: la caché de paquetes de Bun evita volver a bajarlos del registro.
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ~/.bun/install/cache
+        key: bun-${{ runner.os }}-${{ hashFiles('bun.lock', '.bun-version') }}
+        restore-keys: bun-${{ runner.os }}-
+    - name: Instalar dependencias
+      shell: bash
+      run: bun install --frozen-lockfile
