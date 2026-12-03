@@ -101,14 +101,16 @@ export function restoreCursor(stream: NodeJS.WriteStream) {
 
 /**
  * Muestra un spinner en `stream` mientras corre un paso y devuelve la función que lo detiene.
- * Sin soporte de color imprime la etiqueta una vez. La función devuelta restaura el cursor.
+ * `label` puede ser una función, que se vuelve a leer en cada cuadro (por ejemplo, para listar lo que sigue
+ * corriendo). Sin soporte de color imprime la etiqueta una vez. La función devuelta restaura el cursor.
  */
 export function showProgress(
-  label: string,
+  label: string | (() => string),
   stream: NodeJS.WriteStream = process.stdout,
 ) {
+  const readLabel = typeof label === "function" ? label : () => label
   if (!supportsColor(stream)) {
-    stream.write(label + "\n")
+    stream.write(readLabel() + "\n")
     return () => {}
   }
   let frame = 0
@@ -120,7 +122,7 @@ export function showProgress(
     stream.cursorTo(0)
     stream.write(
       paint(
-        `${SPINNER_FRAMES[frame % SPINNER_FRAMES.length]} ${label} (${String(seconds)} s)`,
+        `${SPINNER_FRAMES[frame % SPINNER_FRAMES.length]} ${readLabel()} (${String(seconds)} s)`,
         "heading",
         true,
       ),

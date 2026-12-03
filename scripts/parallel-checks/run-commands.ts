@@ -1,0 +1,131 @@
+/**
+ * Corre varios comandos a la vez, cada uno en su proceso, y junta su salida para mostrarla entera cuando
+ * termina: así la salida de dos comandos nunca se mezcla línea a línea.
+ */
+import { spawn, spawnSync, type ChildProcess } from "node:child_process"
+
+const IS_WINDOWS = process.platform === "win32"
+
+export type ParallelCommand = {
+  /** Identificador estable, para los mensajes de error. */
+  id: string
+  /** Texto que ve la persona en el progreso y el resumen. */
+  label: string
+  command: string
+  args: readonly string[]
+}
+
+export type FinishedCommand = {
+  command: ParallelCommand
+  passed: boolean
+  /** `null` si el proceso no arrancó o lo cortó una señal. */
+  exitCode: number | null
+  durationMs: number
+  output: string
+}
+
+export type ParallelRun = {
+  done: Promise<FinishedCommand[]>
+  /** Corta los comandos que siguen corriendo junto con los procesos que abrieron. */
+  cancel: () => void
+}
+
+/**
+ * Lanza todos los comandos a la vez y avisa con `onFinish` cuando termina cada uno. `done` resuelve con los
+ * resultados en el orden de `commands`, nunca rechaza: un comando que no arranca cuenta como fallido.
+ */
+export function runCommandsInParallel(
+  commands: readonly ParallelCommand[],
+  {
+    cwd,
+    env,
+    onFinish,
+  }: {
+    cwd: string
+    env: NodeJS.ProcessEnv
+    onFinish?: (finished: FinishedCommand) => void
+  },
+): ParallelRun {
+  const running = new Set<ChildProcess>()
+  const runs = commands.map(
+    (command) =>
+      new Promise<FinishedCommand>((resolve) => {
+        const startedAt = performance.now()
+        const chunks: Buffer[] = []
+        // En Unix cada comando abre su propio grupo de procesos, para que cancelar alcance también a sus hijos
+        // (los workers de Vitest, el linter). La salida va por pipes, así que `detached` no cambia la herencia de
+        // stdio, y Ctrl+C solo le llega al script, que corta los grupos. En Windows no hace falta (taskkill /T
+        // recorre el árbol) y `detached` abriría una consola nueva.
+        const child = spawn(command.command, command.args, {
+          cwd,
+          env,
+          stdio: ["ignore", "pipe", "pipe"],
+          detached: !IS_WINDOWS,
+          windowsHide: true,
+        })
+        running.add(child)
+        child.stdout.on("data", (chunk: Buffer) => chunks.push(chunk))
+        child.stderr.on("data", (chunk: Buffer) => chunks.push(chunk))
+        let settled = false
+        const finish = (exitCode: number | null, extraOutput = "") => {
+          if (settled) return
+          settled = true
+          running.delete(child)
+          const finished = {
+            command,
+            passed: exitCode === 0,
+            exitCode,
+            durationMs: performance.now() - startedAt,
+            output: Buffer.concat(chunks).toString("utf8") + extraOutput,
+          }
+          onFinish?.(finished)
+          resolve(finished)
+        }
+        child.once("error", (spawnError) => {
+          finish(
+            null,
+            `\nparallel-checks:spawn failed for «${command.id}» (${command.command}): ${spawnError.message}\n`,
+          )
+        })
+        child.once("close", (exitCode) => {
+          finish(exitCode)
+        })
+      }),
+  )
+  return {
+    done: Promise.all(runs),
+    cancel: () => {
+      for (const child of running) killProcessTree(child)
+    },
+  }
+}
+
+/**
+ * Termina un proceso con sus descendientes: en Windows con `taskkill /T`; en Unix mandando SIGTERM a todo su
+ * grupo de procesos (pid negativo).
+ */
+export function killProcessTree(child: ChildProcess) {
+  if (
+    child.pid === undefined ||
+    child.exitCode !== null ||
+    child.signalCode !== null
+  )
+    return
+  if (IS_WINDOWS) {
+    spawnSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], {
+      stdio: "ignore",
+      windowsHide: true,
+    })
+    return
+  }
+  try {
+    process.kill(-child.pid, "SIGTERM")
+  } catch (killError) {
+    // ESRCH: el grupo terminó entre el chequeo y la señal. Cualquier otro error se informa con su contexto.
+    if ((killError as NodeJS.ErrnoException).code !== "ESRCH")
+      throw new Error(
+        `parallel-checks:killProcessTree failed for pid ${String(child.pid)}`,
+        { cause: killError },
+      )
+  }
+}
