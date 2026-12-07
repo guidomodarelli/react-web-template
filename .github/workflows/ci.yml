@@ -2,7 +2,7 @@ name: CI
 
 # Valida cada push y cada pull request en jobs paralelos: tipos y formato; los análisis de @golfo/lint (lint,
 # duplicados, código sin uso, arquitectura, estilos, React, workflows y secretos); hallazgos de revisión; build; y
-# las pruebas partidas en shards de Vitest. El job `ci` junta todos y falla si alguno no terminó bien: es el check
+# las pruebas partidas en shards de Bun. El job `ci` junta todos y falla si alguno no terminó bien: es el check
 # que resume el estado del cambio. La preparación (Node, Bun e instalación) está en .github/actions/setup.
 on:
   push:
@@ -79,9 +79,8 @@ jobs:
         env:
           NO_COLOR: "1"
 
-  # Vitest reparte los archivos entre shards por un hash de su ruta, no por duración. Con 2 shards el más lento
-  # tardó 7,6 s contra 10,5 s de la suite entera; con 3, el tercero quedaba casi vacío y el más lento no bajaba.
-  # Para cambiar la cantidad alcanza con la lista: el total sale de strategy.job-total.
+  # Los shards de Bun reparten archivos. Si cambia la cantidad, medí cuál tarda más y comprobá que la unión
+  # conserve todo el inventario, sin archivos duplicados. El total sale de strategy.job-total.
   tests:
     name: Pruebas (shard ${{ matrix.shard }})
     runs-on: ubuntu-latest

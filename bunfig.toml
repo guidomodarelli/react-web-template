@@ -1,3 +1,6 @@
+[test]
+pathIgnorePatterns = [".data/**"]
+
 [fmt]
 semi = false
 ignorePatterns = ["src/routeTree.gen.ts", "worker-configuration.d.ts"]

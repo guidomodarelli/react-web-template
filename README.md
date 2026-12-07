@@ -46,19 +46,17 @@ knip usa la configuración compartida de @golfo/lint, sin `knip.config.js`: ya a
 
 ## Pruebas
 
-`bun run test` corre Vitest con tres proyectos, cada uno con el entorno que necesita:
-
-- `tools`: las pruebas de `scripts/`, en node. Lanzan procesos reales (`bun`, `bun lint`), así que tienen timeouts más largos.
-- `logic`: la lógica pura de `src` (`*.test.ts`), en node y sin aislar archivos. Un archivo que necesite DOM, temporizadores o estado compartido va como `*.test.tsx`.
-- `components`: la interfaz (`*.test.tsx`), en jsdom.
+`bun run test` usa el runner nativo de Bun con cuatro workers y aislamiento por archivo. Las pruebas de herramientas y lógica usan el entorno predeterminado sin DOM. Los archivos que prueban componentes con Testing Library declaran `// @vitest-environment jsdom`. Los imports de `vitest` usan la API compatible de Bun y conservan sus tipos. El límite de 30 segundos conserva el margen de las pruebas de herramientas que lanzan procesos reales.
 
 ```sh
-bun run test                        # toda la suite
-bun run test --project components   # un proyecto
-bun run test:shard 1/2              # el shard 1 de 2
+bun run test                          # toda la suite
+bun run test ./src/components/ui/alert.test.tsx
+bun run test:shard 1/2                # el shard 1 de 2
 ```
 
-Un shard (`--shard=i/N`) corre una porción de los archivos, repartidos por un hash de su ruta. En CI (`.github/workflows/ci.yml`) los jobs corren en paralelo: tipos y formato; los análisis de @golfo/lint; hallazgos de revisión; build; y las pruebas en 2 shards. El job `CI` junta todos y falla si alguno no terminó bien. La preparación de cada job (Node, Bun e instalación con caché) está en `.github/actions/setup`. Para cambiar la cantidad de shards alcanza con la lista `matrix.shard` del workflow; elegila midiendo, porque el reparto es por ruta y no por duración.
+Un shard (`--shard=i/N`) corre una porción de los archivos. En CI (`.github/workflows/ci.yml`) los jobs de tipos y formato, análisis de @golfo/lint, hallazgos de revisión, build y pruebas corren en paralelo. El job `CI` requiere que todos terminen bien. La preparación de cada job (Node, Bun e instalación con caché) está en `.github/actions/setup`. Si cambiás `matrix.shard`, medí el shard más lento y comprobá que la unión cubra toda la suite una vez.
+
+En la comparación local de la migración, la suite pasó de 7,2 s con Vitest a 6,5 s con Bun. Ambos ejecutaron los mismos 92 casos de 11 archivos. Los dos shards de Bun cubrieron 18 y 74 casos, sin solaparse.
 
 ## Limpieza de worktrees
 
@@ -104,8 +102,8 @@ Para **Better Interfaces**, consultá [aifroui.dev/skills](https://aifroui.dev/s
 | `bun run report:review-findings` | Comparar la frecuencia de cada hallazgo antes y después de promoverlo                  |
 | `bun format`                     | Aplicar formato con Bun                                                                |
 | `bun fmt --check`                | Verificar formato                                                                      |
-| `bun run test`                   | Ejecutar Vitest                                                                        |
-| `bun run test:shard 1/2`         | Ejecutar un shard de Vitest                                                            |
+| `bun run test`                   | Ejecutar las pruebas con Bun                                                           |
+| `bun run test:shard 1/2`         | Ejecutar un shard con Bun                                                              |
 | `bun run check:pre-push`         | Validar antes de subir, con los chequeos en paralelo                                   |
 | `bun run clean:worktrees`        | Cerrar los worktrees terminados                                                        |
 | `bun run data:clean`             | Limpiar datos descartables de `.data`                                                  |
