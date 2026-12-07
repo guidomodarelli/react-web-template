@@ -110,7 +110,7 @@ Para **Better Interfaces**, consultá [aifroui.dev/skills](https://aifroui.dev/s
 | `bun run data:clean`             | Limpiar datos descartables de `.data`                                                  |
 | `bun run db:branch:check`        | Verificar ramas de prueba de Neon                                                      |
 
-Para las verificaciones de interfaz, instalá Chromium con `bun x playwright install chromium` y ejecutá `bun run test:ui`. La prueba abre el demo real de archivos con el servidor local y mide la jerarquía del título, la etiqueta y la ayuda, junto con el espaciado en ambos anchos.
+Para las verificaciones de interfaz, instalá Chromium con `bun x playwright install chromium` y ejecutá `bun run test:ui`. La prueba abre el demo real de archivos con el servidor local y mide la jerarquía del título, la etiqueta y la ayuda, junto con el espaciado a 320, 360 y 1280 px.
 
 El harness de lint exige que las primitivas de Radix UI, Base UI y Headless UI se importen desde los componentes compartidos de `src/components/ui`. Las páginas y los flujos consumen esos componentes. Ejecutá `bun run check:review-findings` para comprobar ejemplos aceptados y rechazados. Si el proyecto adopta otra biblioteca de primitivas, incorporala a la regla existente.
 

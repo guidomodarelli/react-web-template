@@ -14,6 +14,7 @@ export default defineConfig({
     url: baseURL,
   },
   projects: [
+    { name: "movil-estrecho", use: { viewport: { width: 320, height: 800 } } },
     { name: "movil", use: { viewport: { width: 360, height: 800 } } },
     { name: "escritorio", use: { viewport: { width: 1280, height: 800 } } },
   ],
