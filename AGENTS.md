@@ -20,6 +20,7 @@
 - Diseñá interfaces limpias, sutiles, modernas y minimalistas. No uses tarjetas (`Card` ni contenedores visuales equivalentes). Organizá el contenido con encabezados, alineación, espaciado, filas, listas, tablas y separadores discretos. La regla también vale al adaptar componentes y bloques de ReUI.
 - Evitá círculos alrededor de iconos y contenedores, bordes o fondos decorativos que se puedan eliminar. Para un menú de tres puntos, usá el icono sin contorno permanente y conservá el área de interacción, el foco visible y el nombre accesible.
 - Agregá un contenedor visual o estructural solo si cumple una función concreta de agrupación semántica, interacción, disposición o accesibilidad.
+- Usá la densidad y los estilos de ReUI también cuando elijas un componente de Arc UI por su comportamiento. Adaptá el componente compartido al preset de ReUI del proyecto: alturas de controles, separación entre elementos, márgenes, padding, radios, familia y tamaño de fuente, peso e interlineado. Conservá su semántica, foco visible y área de interacción.
 - Usá componentes compartidos del proyecto para toda la interfaz. Importá las librerías externas solo dentro de un componente compartido y usá ese componente desde las páginas. Si un patrón ya existe, ajustalo en su implementación común; si está duplicado, extraelo y aplicalo en los lugares equivalentes.
 - Los popovers, menús desplegables, listas de selección y tooltips quedan por encima del contenido, la barra superior y los modales. Solo los cubren los diálogos que ellos mismos abren y los avisos flotantes. Usá la escala de capas `--layer-*` de `src/styles.css` desde los componentes compartidos, sin `z-index` propio por pantalla. Un popover siempre entra en el viewport: primero se reubica y, si no alcanza, su cuerpo hace scroll interno con encabezado y pie visibles.
 - Ante un problema visual, buscá la causa en los componentes y estilos compartidos y corregilo en la fuente reutilizable. Revisá cada cambio visible en el navegador, en escritorio y en móvil, con textos largos y estados límite, antes de darlo por terminado.
@@ -33,7 +34,7 @@
 ## Stack
 
 - Usá TanStack Start, React y TypeScript. Mantené activo React Compiler con el plugin oficial de Babel.
-- Elegí ReUI para componentes y bloques. Instalalos mediante shadcn. Usá `cnfast` desde `@/lib/utils` para las clases, también al incorporar código generado.
+- Elegí ReUI por defecto para componentes y bloques. Instalá sus componentes mediante shadcn. Usá `cnfast` desde `@/lib/utils` para las clases, también al incorporar código generado.
 - Usá Zod para datos externos y Temporal para fechas. Evaluá `@js-temporal/polyfill` según el soporte requerido.
 - Elegí TanStack Table para tablas interactivas y TanStack Query para datos del servidor. Usá estado local de React primero y Zustand para estado de cliente compartido.
 - Cuando haya cuentas de usuario, seguí la [receta de Better Auth con Google](docs/better-auth.md) y configurá el cliente OAuth en Google Cloud. El modo de email y contraseña se activa únicamente para pruebas locales.
