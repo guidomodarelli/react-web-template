@@ -103,10 +103,17 @@ Para **Better Interfaces**, consultá [aifroui.dev/skills](https://aifroui.dev/s
 | `bun format`                     | Aplicar formato con Bun                                                                |
 | `bun fmt --check`                | Verificar formato                                                                      |
 | `bun run test`                   | Ejecutar las pruebas con Bun                                                           |
+| `bun run test:ui`                | Comprobar la interfaz en Chromium a anchos móvil y de escritorio                       |
 | `bun run test:shard 1/2`         | Ejecutar un shard con Bun                                                              |
 | `bun run check:pre-push`         | Validar antes de subir, con los chequeos en paralelo                                   |
 | `bun run clean:worktrees`        | Cerrar los worktrees terminados                                                        |
 | `bun run data:clean`             | Limpiar datos descartables de `.data`                                                  |
 | `bun run db:branch:check`        | Verificar ramas de prueba de Neon                                                      |
+
+Para las verificaciones de interfaz, instalá Chromium con `bun x playwright install chromium` y ejecutá `bun run test:ui`. La prueba abre el demo real de archivos con el servidor local y mide la jerarquía del título, la etiqueta y la ayuda, junto con el espaciado en ambos anchos.
+
+El harness de lint exige que las primitivas de Radix UI, Base UI y Headless UI se importen desde los componentes compartidos de `src/components/ui`. Las páginas y los flujos consumen esos componentes. Ejecutá `bun run check:review-findings` para comprobar ejemplos aceptados y rechazados. Si el proyecto adopta otra biblioteca de primitivas, incorporala a la regla existente.
+
+La plantilla no incluye un alta con editor inline. Cuando el producto incorpore el primer alta, probá X y Escape en el editor real y verificá que el registro siga ausente y que no se ejecute su operación de guardado.
 
 Para proyectos con releases versionados, consultá [@golfo/rp](https://github.com/guidomodarelli/golfo-rp) y elegí la configuración de release según el despliegue del proyecto.

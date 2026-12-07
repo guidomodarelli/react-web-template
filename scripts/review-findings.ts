@@ -585,6 +585,7 @@ export interface HarnessRuleSample {
   id: string
   rule: string
   file: string
+  compliantFile?: string
   violating: string
   compliant: string
 }
@@ -639,8 +640,13 @@ function sampleVariantProblems(
 }
 
 /** Dónde se escribe una muestra: su archivo con el id delante, para lintear todas las muestras juntas. */
-const samplePath = ({ id, file }: HarnessRuleSample) =>
-  join(dirname(file), `${id}.${basename(file)}`)
+function samplePath(
+  { id, file, compliantFile }: HarnessRuleSample,
+  variant: keyof typeof SAMPLE_VARIANT_LABEL,
+) {
+  const location = variant === "compliant" ? (compliantFile ?? file) : file
+  return join(dirname(location), `${id}.${basename(location)}`)
+}
 
 /**
  * Lintea las muestras en dos directorios temporales (con el error y corregidas) para probar que cada regla falla sin
@@ -661,11 +667,14 @@ export async function findSampleProblems(
         const variantRoot = join(workspace, variant)
         await Promise.all(
           samples.map(async (sample) => {
-            await mkdir(dirname(join(variantRoot, samplePath(sample))), {
-              recursive: true,
-            })
+            await mkdir(
+              dirname(join(variantRoot, samplePath(sample, variant))),
+              {
+                recursive: true,
+              },
+            )
             await writeFile(
-              join(variantRoot, samplePath(sample)),
+              join(variantRoot, samplePath(sample, variant)),
               sample[variant],
             )
           }),
@@ -677,7 +686,8 @@ export async function findSampleProblems(
           report
             .filter(
               ({ filePath }) =>
-                resolve(filePath) === resolve(variantRoot, samplePath(sample)),
+                resolve(filePath) ===
+                resolve(variantRoot, samplePath(sample, variant)),
             )
             .flatMap(({ messages }) => messages)
       }),
