@@ -196,12 +196,33 @@ const PROVIDER_PACKAGES = [
   "cloudflare:*",
 ]
 const FRAMEWORK_PACKAGES = ["@tanstack/*", "react", "react-dom"]
+const SHARED_UI_DIRECTORY = "src/components/ui"
+const UI_PRIMITIVE_PACKAGES = [
+  "radix-ui",
+  "@radix-ui/*",
+  "@base-ui/react",
+  "@base-ui-components/react",
+  "@headlessui/react",
+]
+const UI_BOUNDARY_ID = "ui-primitives-outside-shared-components"
 const OUTER_LAYERS = ["adapters", "server", "routes", "components"]
 const layers = (names) => names.map((name) => ({ kind: "layer", name }))
 const packages = (names) => names.map((name) => ({ kind: "package", name }))
 
 // Límites de docs/architecture.md, verificados desde el primer archivo de cada capa.
 const layerBoundaries = createLayerBoundaries(LAYER_BOUNDARIES_PLUGIN, [
+  {
+    id: UI_BOUNDARY_ID,
+    layer: "src",
+    allowedDirectories: [SHARED_UI_DIRECTORY],
+    allowTypeImports: false,
+    targets: packages(UI_PRIMITIVE_PACKAGES),
+    message: agentMessage(UI_BOUNDARY_ID, {
+      what: "se importa {{source}} fuera de los componentes de interfaz compartidos.",
+      why: "las páginas y los flujos deben compartir estilos, comportamiento y accesibilidad sin adaptar la primitiva por separado.",
+      fix: "usá un componente de src/components/ui o incorporá ahí el componente con la primitiva.",
+    }),
+  },
   {
     id: "domain-imports-outer-layer",
     layer: "src/domain",
@@ -249,6 +270,14 @@ const layerBoundaries = createLayerBoundaries(LAYER_BOUNDARIES_PLUGIN, [
  */
 export const HARNESS_RULE_SAMPLES = [
   ...layerBoundaries.samples,
+  {
+    id: "ui-primitives-shared-wrapper",
+    rule: `${LAYER_BOUNDARIES_PLUGIN}/${UI_BOUNDARY_ID}`,
+    file: "src/routes/shared-dialog.tsx",
+    compliantFile: `${SHARED_UI_DIRECTORY}/shared-dialog.tsx`,
+    violating: 'export { Root as Dialog } from "@radix-ui/react-dialog"\n',
+    compliant: 'export { Root as Dialog } from "@radix-ui/react-dialog"\n',
+  },
   ...REVIEW_FINDING_RULES.map(({ id, sample }) => ({
     id,
     rule: `${REVIEW_FINDINGS_PLUGIN}/${id}`,

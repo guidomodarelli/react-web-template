@@ -18,6 +18,7 @@ export const HARNESS_RULE_SAMPLES: ReadonlyArray<{
   id: string
   rule: string
   file: string
+  compliantFile?: string
   violating: string
   compliant: string
 }>

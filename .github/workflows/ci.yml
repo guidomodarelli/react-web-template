@@ -107,11 +107,23 @@ jobs:
       - uses: ./.github/actions/setup
       - run: bun run build
 
+  browser:
+    name: Interfaz en Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: bun x playwright install --with-deps chromium
+      - run: bun run test:ui
+
   # Junta los anteriores: falla si alguno falló, se canceló o se salteó.
   ci:
     name: CI
     if: always()
-    needs: [static, golfo-lint, review-findings, tests, build]
+    needs: [static, golfo-lint, review-findings, tests, build, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

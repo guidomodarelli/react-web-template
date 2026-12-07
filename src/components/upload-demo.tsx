@@ -54,6 +54,7 @@ export function UploadDemo() {
             id="file"
             name="file"
             type="file"
+            className="min-w-0"
             aria-describedby="file-help"
             accept="image/png,image/jpeg,image/webp,application/pdf,text/plain"
           />

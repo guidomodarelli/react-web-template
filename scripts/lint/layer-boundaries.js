@@ -19,6 +19,7 @@ const TYPED_EXTENSIONS = new Set(["ts", "tsx", "mts", "cts"])
  *   targets: BoundaryTarget[],
  *   allowTypeImports: boolean,
  *   aliasPrefix?: string,
+ *   allowedDirectories?: string[],
  *   message: string,
  * }} LayerBoundary
  */
@@ -265,6 +266,11 @@ export const createLayerBoundaries = (pluginName, boundaries) => {
   return {
     config: boundaries.map((boundary) => ({
       files: [`${boundary.layer}/**/*.{${LAYER_EXTENSIONS.join(",")}}`],
+      ...(boundary.allowedDirectories && {
+        ignores: boundary.allowedDirectories.map(
+          (directory) => `${directory}/**`,
+        ),
+      }),
       plugins: { [pluginName]: plugin },
       rules: { [`${pluginName}/${boundary.id}`]: "error" },
     })),

@@ -13,5 +13,11 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "*.ts", "worker-configuration.d.ts", "scripts"]
+  "include": [
+    "src",
+    "*.ts",
+    "worker-configuration.d.ts",
+    "scripts",
+    "tests/browser"
+  ]
 }
