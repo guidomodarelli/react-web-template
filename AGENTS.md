@@ -17,6 +17,7 @@
 
 ## Interfaz
 
+- Marcá una jerarquía visual y tipográfica clara. Distinguí título de pantalla, encabezados de sección, etiquetas de campo y texto auxiliar con tamaño, peso, color y espaciado. Comprobá en los anchos habituales, incluido móvil, que cada nivel se reconozca y que el texto secundario siga siendo legible.
 - Diseñá interfaces limpias, sutiles, modernas y minimalistas. No uses tarjetas (`Card` ni contenedores visuales equivalentes). Organizá el contenido con encabezados, alineación, espaciado, filas, listas, tablas y separadores discretos. La regla también vale al adaptar componentes y bloques de ReUI.
 - Evitá círculos alrededor de iconos y contenedores, bordes o fondos decorativos que se puedan eliminar. Para un menú de tres puntos, usá el icono sin contorno permanente y conservá el área de interacción, el foco visible y el nombre accesible.
 - Agregá un contenedor visual o estructural solo si cumple una función concreta de agrupación semántica, interacción, disposición o accesibilidad.
