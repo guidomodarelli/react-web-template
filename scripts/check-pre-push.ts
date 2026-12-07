@@ -150,7 +150,7 @@ async function runChecks(): Promise<
         animate && pending.size > 0 ? showProgress(pendingLabels) : () => {}
     },
   })
-  // Ctrl+C (SIGINT) o SIGTERM cortan los chequeos con sus procesos hijos (workers de Vitest, linter) y restauran
+  // Ctrl+C (SIGINT) o SIGTERM cortan los chequeos con sus procesos hijos (workers de Bun, linter) y restauran
   // el cursor; `done` resuelve cuando terminan de cerrarse.
   const stopListening = listenForCancellation((signal) => {
     cancellation.signal = signal

@@ -60,7 +60,7 @@ export function runCommandsInParallel(
         const startedAt = performance.now()
         const chunks: Buffer[] = []
         // En Unix cada comando abre su propio grupo de procesos, para que cancelar alcance también a sus hijos
-        // (los workers de Vitest, el linter). La salida va por pipes, así que `detached` no cambia la herencia de
+        // (los workers de Bun, el linter). La salida va por pipes, así que `detached` no cambia la herencia de
         // stdio, y Ctrl+C solo le llega al script, que corta los grupos. En Windows no hace falta (taskkill /T
         // recorre el árbol) y `detached` abriría una consola nueva.
         const child = spawn(command.command, command.args, {

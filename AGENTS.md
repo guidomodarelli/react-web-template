@@ -69,17 +69,24 @@
 ## Validación
 
 - Ejecutá `bun check`, `bun lint --type-aware`, `bun run lint:all` (todos los análisis de `golfo-lint all`), `bun run check:review-findings`, `bun fmt --check`, `bun run test` y `bun run build`. Para aplicar formato usá `bun format`.
-- Usá Vitest 5 y Testing Library para los flujos de aplicación. Reservá `bun test` para suites separadas que prueben el runtime de Bun.
+- Ejecutá la suite con `bun run test`, que llama a `bun test`. Usá Testing Library para los flujos de aplicación. Conservá los imports de `vitest` cuando usen su API compatible y sus tipos.
 - Usá `@golfo/rp` cuando el proyecto requiera releases versionados.
 - Landmines se ejecuta en las suites con `bun lint` para detectar aserciones condicionales, esperas fijas y mecanismos que ocultan pruebas inestables.
 - Escribí cada verificación automática nueva (regla de lint, script, mensaje de una aserción) para quien la va a corregir, persona o agente, con el formato `ERROR: <qué falló> POR QUÉ: <por qué importa> CÓMO: <cómo arreglarlo>`, y el archivo, la línea o el comando concreto.
 - `bun install` habilita el hook `pre-push` de `.githooks` (script `prepare`). El hook exige un checkout limpio en el commit que se sube y corre `bun run check:pre-push`: tamaño de `.data`, tipos, lint y tests. No lo saltees con `--no-verify`.
 
+### Diseño y rendimiento de las pruebas
+
+- Agrupá los casos de un mismo comportamiento en una suite y verificá resultados observables. Elegí el entorno según lo que usa el código, incluidas sus dependencias. El entorno por defecto no incluye DOM. Declarale `// @vitest-environment jsdom` al archivo que renderiza componentes o usa APIs del navegador.
+- Mantené cada archivo independiente del estado de otros tests y preservá el aislamiento entre archivos al paralelizar. Si la prueba verifica un comportamiento propio del runtime Node, ejecutá esa operación en un proceso Node real.
+- Aislá HTTP en el borde de transporte y hacé que una solicitud sin handler falle. Conservá los handlers reales cuando sean parte del contrato que probás. Para React, esperá el resultado con Testing Library y sincronizá las actualizaciones con `act` cuando corresponda. Si el tiempo es parte del contrato, usá un reloj controlado y adelantá los temporizadores de forma explícita.
+- Al cambiar el runner, los filtros, el aislamiento o los shards, medí antes y después en condiciones equivalentes. Compará el inventario de archivos y casos, incluidas las omisiones existentes, y verificá que los shards cubran cada archivo exactamente una vez. Conservá las aserciones y reportá los fallos preexistentes.
+
 ### Jerarquía de validación
 
 Cada nivel detecta errores que el anterior no ve: las pruebas aisladas no muestran una interfaz que no coincide entre dos piezas, un estado que no llega a la pantalla, un recurso que no se libera, una diferencia del build real ni un error del servidor que no llega a la interfaz.
 
-1. Pruebas chicas: dominio, casos de uso con puertos de prueba y componentes con Vitest. Siempre deben pasar.
+1. Pruebas chicas: dominio, casos de uso con puertos de prueba y componentes con el runner de Bun. Siempre deben pasar.
 2. Integración: adaptadores contra sus dependencias reales o desechables (una rama de Neon, un bucket de prueba). Obligatorias cuando el cambio toca `src/adapters` o `src/server`.
 3. Recorridos end-to-end con Playwright contra el build: obligatorios cuando el cambio cruza componentes, por ejemplo una pantalla y la función de servidor o la base que la respalda, una sesión o un permiso. La plantilla no trae Playwright: sumalo con el primer flujo que cruce la interfaz y el servidor, y desde ahí cada flujo así suma su recorrido.
 
@@ -94,7 +101,7 @@ Cada tipo de error nuevo que encuentra una revisión (Codex, Claude, una persona
 - **Cuándo es un tipo nuevo.** El hallazgo describe una clase de error que puede repetirse en otro lugar (un patrón de código, un contrato entre piezas, una convención de `AGENTS.md`) y ninguna entrada de `docs/review-findings.json` lo cubre en su `errorType`. Si ya hay una entrada, sumá la ocurrencia; si su verificación no lo detectó, la verificación tiene una brecha y ampliarla es parte del arreglo. No se promueven las preferencias de redacción ni los errores que dependen de un único dato.
 - **Qué verificación elegir.** La más barata que lo detecte siempre:
   1. Regla de lint en `scripts/lint/harness-rules.js` cuando el error se reconoce en la forma del código (un import, una llamada, un parámetro, la estructura de una prueba). Cada regla trae su mensaje (qué, por qué, cómo) y una muestra con el error y otra corregida.
-  2. Prueba de regresión con Vitest cuando el error vive en la lógica de un módulo o de un componente.
+  2. Prueba de regresión en la suite de Bun cuando el error vive en la lógica de un módulo o de un componente.
   3. Recorrido e2e cuando el error aparece entre componentes (ver «Jerarquía de validación»).
   4. Chequeo de script en CI cuando el error es del repositorio: archivos, configuración, migraciones o dependencias.
 - **Tiene que fallar sin el arreglo.** Antes de cerrar, comprobá que la verificación falla con el código anterior: revertí el arreglo en tu copia y corré la prueba, o dejá que el control lintee la muestra con el error.
