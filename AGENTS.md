@@ -17,7 +17,9 @@
 
 ## Interfaz
 
-- No uses tarjetas (`Card` ni contenedores visuales equivalentes) salvo como último recurso. Priorizá estructuras planas: encabezados, alineación, espaciado, listas, tablas y separadores discretos. Antes de introducir una tarjeta, justificá qué necesidad de uso no resuelve una estructura plana. La regla vale también al adaptar bloques de ReUI.
+- Diseñá interfaces limpias, sutiles, modernas y minimalistas. No uses tarjetas (`Card` ni contenedores visuales equivalentes). Organizá el contenido con encabezados, alineación, espaciado, filas, listas, tablas y separadores discretos. La regla también vale al adaptar componentes y bloques de ReUI.
+- Evitá círculos alrededor de iconos y contenedores, bordes o fondos decorativos que se puedan eliminar. Para un menú de tres puntos, usá el icono sin contorno permanente y conservá el área de interacción, el foco visible y el nombre accesible.
+- Agregá un contenedor visual o estructural solo si cumple una función concreta de agrupación semántica, interacción, disposición o accesibilidad.
 - Usá componentes compartidos del proyecto para toda la interfaz. Importá las librerías externas solo dentro de un componente compartido y usá ese componente desde las páginas. Si un patrón ya existe, ajustalo en su implementación común; si está duplicado, extraelo y aplicalo en los lugares equivalentes.
 - Los popovers, menús desplegables, listas de selección y tooltips quedan por encima del contenido, la barra superior y los modales. Solo los cubren los diálogos que ellos mismos abren y los avisos flotantes. Usá la escala de capas `--layer-*` de `src/styles.css` desde los componentes compartidos, sin `z-index` propio por pantalla. Un popover siempre entra en el viewport: primero se reubica y, si no alcanza, su cuerpo hace scroll interno con encabezado y pie visibles.
 - Ante un problema visual, buscá la causa en los componentes y estilos compartidos y corregilo en la fuente reutilizable. Revisá cada cambio visible en el navegador, en escritorio y en móvil, con textos largos y estados límite, antes de darlo por terminado.
