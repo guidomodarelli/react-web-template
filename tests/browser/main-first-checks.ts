@@ -5,18 +5,27 @@ const TOOLTIP_TIMEOUT_MS = 2_000
 const ICON_ONLY_CANDIDATES =
   'button, a[href], [role="button"], [role="link"], input[type="button"], input[type="submit"]'
 
-type ClickCounter = Record<string, number>
+const clicksByPage = new WeakMap<Page, { count: number }>()
 
-/** Empieza a contar los clics reales de la persona (los que dispara el navegador) antes de abrir la página. */
+/**
+ * Empieza a contar los clics reales de la persona (los que dispara el navegador) antes de abrir la página. La
+ * cuenta vive en el proceso del test, no en el documento: un link o un formulario que recarga la página no la
+ * vuelve a cero, y se mide la tarea completa.
+ */
 export async function countClicks(page: Page) {
+  const clicks = { count: 0 }
+  clicksByPage.set(page, clicks)
+  await page.exposeFunction(CLICK_COUNTER, () => {
+    clicks.count++
+  })
   await page.addInitScript((counterName) => {
-    const counter = globalThis as unknown as ClickCounter
-    counter[counterName] = 0
     document.addEventListener(
       "click",
       (event) => {
         if (event.isTrusted)
-          counter[counterName] = (counter[counterName] ?? 0) + 1
+          (globalThis as unknown as Partial<Record<string, () => void>>)[
+            counterName
+          ]?.()
       },
       true,
     )
@@ -34,11 +43,7 @@ export const waitForHydration = (page: Page) =>
     ),
   )
 
-export const readClicks = (page: Page) =>
-  page.evaluate(
-    (counterName) => (globalThis as unknown as ClickCounter)[counterName] ?? 0,
-    CLICK_COUNTER,
-  )
+export const readClicks = (page: Page) => clicksByPage.get(page)?.count ?? 0
 
 /**
  * Busca los botones y links sin texto visible de la página y devuelve un problema por cada uno que no tenga
@@ -69,6 +74,8 @@ export async function findIconOnlyControlProblems(page: Page) {
     if (!(await showsTooltip(page)))
       problems.push(`sin tooltip al pasar el mouse: ${label}`)
     await page.mouse.move(0, 0)
+    if (!(await tooltipCloses(page)))
+      problems.push(`el tooltip no se cierra al sacar el mouse: ${label}`)
     await control.focus()
     if (!(await showsTooltip(page)))
       problems.push(`sin tooltip al recibir el foco: ${label}`)
@@ -103,6 +110,19 @@ function hasRenderedText(control: Element) {
       return true
   }
   return false
+}
+
+/** Espera a que se cierre el tooltip abierto, así el del foco no se confunde con el que dejó el mouse. */
+async function tooltipCloses(page: Page) {
+  try {
+    await page
+      .getByRole("tooltip")
+      .first()
+      .waitFor({ state: "hidden", timeout: TOOLTIP_TIMEOUT_MS })
+    return true
+  } catch {
+    return false
+  }
 }
 
 async function showsTooltip(page: Page) {

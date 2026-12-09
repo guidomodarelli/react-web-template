@@ -37,7 +37,7 @@ for (const screen of mainScreens) {
         await screen.frequentTask.run(page)
 
         expect(
-          await readClicks(page),
+          readClicks(page),
           `ERROR: en ${screen.route} la tarea «${screen.frequentTask.description}» necesita más de ${screen.frequentTask.maxClicks} clics a ${viewport.width}x${viewport.height}. POR QUÉ: la tarea más frecuente tiene que bajar de costo o al menos no subir. CÓMO: sacá pasos intermedios o abrí directo lo que la persona usó por última vez; si el aumento es deliberado, subí maxClicks en ${REGISTRY} y justificalo en el PR.`,
         ).toBeLessThanOrEqual(screen.frequentTask.maxClicks)
       })
