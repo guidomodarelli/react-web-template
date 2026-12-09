@@ -28,6 +28,21 @@
 - Los popovers, menús desplegables, listas de selección y tooltips quedan por encima del contenido, la barra superior y los modales. Solo los cubren los diálogos que ellos mismos abren y los avisos flotantes. Usá la escala de capas `--layer-*` de `src/styles.css` desde los componentes compartidos, sin `z-index` propio por pantalla. Un popover siempre entra en el viewport: primero se reubica y, si no alcanza, su cuerpo hace scroll interno con encabezado y pie visibles.
 - Ante un problema visual, buscá la causa en los componentes y estilos compartidos y corregilo en la fuente reutilizable. Revisá cada cambio visible en el navegador, en escritorio y en móvil, con textos largos y estados límite, antes de darlo por terminado.
 
+## Lo principal primero
+
+Cada pantalla existe para una tarea: diseñala para que esa tarea salga rápido, con pocos clics y sin buscar.
+
+- **Un protagonista por pantalla.** Identificá qué viene a ver o a hacer la persona en esa sección y mostralo apenas entra, sin pasos intermedios. Si hay varios, abrí el último que usó o el siguiente pendiente. El listado y la creación quedan a un clic (migas de pan, botón «Nuevo»), no delante.
+- **Jerarquía por frecuencia de uso.** Lo que se usa en cada visita va visible y a un clic, con ícono y texto. Lo ocasional va en un menú «⋯». Lo complementario (contexto, configuración, extras) se abre a pedido en un panel lateral, una hoja, pestañas o un plegable, y nunca empuja hacia abajo lo principal. Si el estado convierte una acción ocasional en el próximo paso, sube a botón.
+- **Detalle a pedido.** En una lista o un texto, junto a cada ítem va solo un indicador (un ícono, una marca), y el detalle se abre al tocarlo. Lo que es una sugerencia se muestra como opcional.
+- **Solo llama la atención lo que pide acción.** Un faltante o un error se destaca; los contadores, estados y metadatos van en tono neutro.
+- **Íconos y tooltips.** Los botones llevan ícono. Si es solo ícono, lleva tooltip y nombre accesible. El tooltip dice qué hace o qué hay adentro.
+- **Componentes con motivo.** El panel, las pestañas, el plegable, el menú o las migas de pan de la librería se usan cuando resuelven un punto de esta lista, no por tenerlos.
+- **Esconder no es perder.** Lo plegado o abierto en un panel conserva lo que la persona escribió: se guarda al cerrar, sigue montado si la página lo lee del DOM, y lo que está abierto sobrevive a un refresco de datos.
+- **En el celular, lo mismo.** Lo principal va primero y lo demás se abre en hojas desde abajo.
+- **Pedile poco a la persona.** Lo que la app sugiere hacer fuera de la pantalla (preparar algo, completar datos) es lo mínimo, con lo que ya tiene a mano.
+- **Medilo.** Antes y después de cambiar un flujo, contá los clics y el scroll de la tarea más frecuente, en escritorio y en celular: tienen que bajar, o al menos no subir.
+
 ## Skills
 
 - Consultá [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) antes de implementar HTML, CSS o APIs del navegador.
