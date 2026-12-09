@@ -4,6 +4,10 @@ const host = "127.0.0.1"
 const port = 4179
 const baseURL = `http://${host}:${port}`
 
+// «Lo principal primero» fija sus propios viewports (tests/browser/main-screens.ts): corre una sola vez,
+// en su proyecto, y no se repite en cada ancho de los proyectos de abajo.
+const mainFirstTests = "**/main-first.browser.ts"
+
 export default defineConfig({
   testDir: "./tests/browser",
   testMatch: "**/*.browser.ts",
@@ -14,8 +18,21 @@ export default defineConfig({
     url: baseURL,
   },
   projects: [
-    { name: "movil-estrecho", use: { viewport: { width: 320, height: 800 } } },
-    { name: "movil", use: { viewport: { width: 360, height: 800 } } },
-    { name: "escritorio", use: { viewport: { width: 1280, height: 800 } } },
+    {
+      name: "movil-estrecho",
+      testIgnore: mainFirstTests,
+      use: { viewport: { width: 320, height: 800 } },
+    },
+    {
+      name: "movil",
+      testIgnore: mainFirstTests,
+      use: { viewport: { width: 360, height: 800 } },
+    },
+    {
+      name: "escritorio",
+      testIgnore: mainFirstTests,
+      use: { viewport: { width: 1280, height: 800 } },
+    },
+    { name: "lo-principal-primero", testMatch: mainFirstTests },
   ],
 })

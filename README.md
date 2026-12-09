@@ -114,6 +114,8 @@ Para las verificaciones de interfaz, instalá Chromium con `bun x playwright ins
 
 El harness de lint exige que las primitivas de Radix UI, Base UI y Headless UI se importen desde los componentes compartidos de `src/components/ui`. Las páginas y los flujos consumen esos componentes. Ejecutá `bun run check:review-findings` para comprobar ejemplos aceptados y rechazados. Si el proyecto adopta otra biblioteca de primitivas, incorporala a la regla existente.
 
+La regla «Lo principal primero» de [AGENTS.md](AGENTS.md) se verifica con el registro `tests/browser/main-screens.ts`: `bun run test` comprueba que cada pantalla del router tenga entrada y `bun run test:ui` abre cada una en Chromium (1440x900 y 390x844) para comprobar que su protagonista se vea sin scroll, que su tarea frecuente no pase de los clics registrados y que los botones de solo ícono tengan nombre accesible y tooltip. Al agregar una pantalla, sumá su entrada al registro.
+
 La plantilla no incluye un alta con editor inline. Cuando el producto incorpore el primer alta, probá X y Escape en el editor real y verificá que el registro siga ausente y que no se ejecute su operación de guardado.
 
 Para proyectos con releases versionados, consultá [@golfo/rp](https://github.com/guidomodarelli/golfo-rp) y elegí la configuración de release según el despliegue del proyecto.
