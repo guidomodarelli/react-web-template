@@ -1,11 +1,22 @@
-import { useState, type SubmitEvent } from "react"
+import { useState, useSyncExternalStore, type SubmitEvent } from "react"
 import { z } from "zod"
 import { fileKeySchema } from "../lib/upload-policy"
 import { Alert, AlertTitle } from "./ui/alert"
 
 const uploadResult = z.object({ id: fileKeySchema, type: z.string() })
 
+const subscribeToNothing = () => () => {}
+
+/** Es `false` en el servidor y durante la hidratación, y `true` apenas React tomó el control de la página. */
+const useHydrated = () =>
+  useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  )
+
 export function UploadDemo() {
+  const hydrated = useHydrated()
   const [result, setResult] = useState<z.infer<typeof uploadResult>>()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(false)
@@ -59,7 +70,7 @@ export function UploadDemo() {
             accept="image/png,image/jpeg,image/webp,application/pdf,text/plain"
           />
           <button
-            disabled={pending}
+            disabled={pending || !hydrated}
             className="w-fit rounded-lg bg-teal-800 px-5 py-2 text-white disabled:opacity-60"
             type="submit"
           >
