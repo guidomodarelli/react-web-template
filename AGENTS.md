@@ -43,6 +43,19 @@ Cada pantalla existe para una tarea: diseñala para que esa tarea salga rápido,
 - **Pedile poco a la persona.** Lo que la app sugiere hacer fuera de la pantalla (preparar algo, completar datos) es lo mínimo, con lo que ya tiene a mano.
 - **Medilo.** Antes y después de cambiar un flujo, contá los clics y el scroll de la tarea más frecuente, en escritorio y en celular: tienen que bajar, o al menos no subir.
 
+### Verificaciones automáticas de «Lo principal primero»
+
+El registro de pantallas principales es `tests/browser/main-screens.ts` (`mainScreens`). Cada pantalla con ruta propia tiene una entrada con su ruta, la dirección de prueba (con sus datos), su protagonista (rol y nombre accesible) y su tarea más frecuente con el máximo de clics que cuesta hoy. Las rutas de `/api` no son pantallas.
+
+- **Pantalla registrada** (`tests/browser/main-screens.test.ts`, en `bun run test`): compara el registro con las rutas de `src/routeTree.gen.ts`. Una pantalla nueva sin entrada, o una entrada de una ruta que ya no existe, hace fallar la prueba.
+- **Lo principal a la vista** (`tests/browser/main-first.browser.ts`, en `bun run test:ui`): el protagonista de cada pantalla entra completo en el primer viewport a 1440x900 y a 390x844.
+- **Clics de la tarea frecuente** (mismo archivo): la tarea de cada pantalla se hace en Chromium contando los clics reales y falla si pasa de `maxClicks`. Fijalo en lo que cuesta hoy; bajarlo cuando el flujo mejora es parte del cambio.
+- **Botones de solo ícono** (mismo archivo): todo botón o link sin texto visible tiene nombre accesible y muestra un tooltip al pasar el mouse y al recibir el foco.
+
+Para sumar una pantalla, agregá su entrada a `mainScreens` en el mismo cambio que la ruta: `protagonist` es lo que la persona viene a hacer, y `frequentTask.run` hace la tarea de punta a punta con datos de prueba y termina cuando el resultado es visible. Si el protagonista o la tarea cambian de verdad, corregí la entrada y explicalo en el PR.
+
+«Esconder no es perder» todavía no tiene verificación automática: la plantilla no trae un plegable ni un panel con campos editables. Al incorporar el primero, probalo en Chromium (escribir, cerrar o plegar y comprobar que lo escrito sigue) y sumá ese recorrido a `tests/browser`.
+
 ## Skills
 
 - Consultá [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) antes de implementar HTML, CSS o APIs del navegador.
