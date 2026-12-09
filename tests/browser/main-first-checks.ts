@@ -98,7 +98,12 @@ function hasRenderedText(control: Element) {
         style.getPropertyValue("clip").startsWith("rect(0") ||
         style.clipPath === "inset(50%)" ||
         (style.overflow === "hidden" && (box.width <= 1 || box.height <= 1))
-      if (clipped || style.visibility === "hidden" || style.opacity === "0")
+      if (
+        clipped ||
+        style.display === "none" ||
+        style.visibility === "hidden" ||
+        style.opacity === "0"
+      )
         return true
       if (node === control) return false
     }
