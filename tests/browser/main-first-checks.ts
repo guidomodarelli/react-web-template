@@ -52,9 +52,7 @@ export async function findIconOnlyControlProblems(page: Page) {
   for (let index = 0; index < total; index++) {
     const control = candidates.nth(index)
     if (!(await control.isVisible())) continue
-    const hasVisibleText = await control.evaluate(
-      (node) => (node as HTMLElement).innerText.trim() !== "",
-    )
+    const hasVisibleText = await control.evaluate(hasRenderedText)
     if (hasVisibleText) continue
 
     const snapshot = await control.ariaSnapshot()
@@ -78,6 +76,33 @@ export async function findIconOnlyControlProblems(page: Page) {
   }
 
   return problems
+}
+
+/**
+ * Si el control muestra texto a la vista. Un texto solo para lectores de pantalla (`sr-only`: recortado a 1px o con
+ * `clip`) cuenta para el nombre accesible pero no se ve, así que el control sigue siendo de solo ícono.
+ */
+function hasRenderedText(control: Element) {
+  const isVisuallyHidden = (element: Element | null): boolean => {
+    for (let node = element; node; node = node.parentElement) {
+      const style = getComputedStyle(node)
+      const box = node.getBoundingClientRect()
+      const clipped =
+        style.getPropertyValue("clip").startsWith("rect(0") ||
+        style.clipPath === "inset(50%)" ||
+        (style.overflow === "hidden" && (box.width <= 1 || box.height <= 1))
+      if (clipped || style.visibility === "hidden" || style.opacity === "0")
+        return true
+      if (node === control) return false
+    }
+    return false
+  }
+  const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT)
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    if (text.textContent?.trim() && !isVisuallyHidden(text.parentElement))
+      return true
+  }
+  return false
 }
 
 async function showsTooltip(page: Page) {
