@@ -3,6 +3,7 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "init:app": "bun scripts/create-project/cli.ts",
     "dev": "next dev",
     "build": "bun run cf:types && opennextjs-cloudflare build",
     "preview": "opennextjs-cloudflare preview",
@@ -12,6 +13,7 @@
     "test": "bun test --no-env-file --parallel=4 --timeout=30000",
     "test:ui": "playwright test",
     "test:preview": "playwright test --config playwright.preview.config.ts",
+    "test:generated": "playwright test --config playwright.generated.config.ts",
     "test:shard": "bun run test --shard",
     "cf:types": "wrangler types --env-interface CloudflareEnv --include-runtime false",
     "shadcn": "shadcn",

@@ -25,6 +25,7 @@ let result: SpawnSyncReturns<string>
 beforeAll(() => {
   for (const entry of [
     "package.json",
+    "components.json",
     "scripts",
     "src",
     "tsconfig.json",

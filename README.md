@@ -1,8 +1,48 @@
 # React Web Template
 
-Plantilla con Next.js 16.5 (App Router), React Compiler, Cloudflare Workers, R2, Files SDK y ReUI. [OpenNext](https://opennext.js.org/cloudflare/get-started) adapta el build de Next.js para Workers.
+Creá una aplicación independiente con **TanStack Start** (predeterminado) o **Next.js 16.5**. El asistente te deja elegir entre Cloudflare Workers y Vercel. Ambos frameworks incluyen TypeScript, React Compiler, Tailwind, ReUI, pruebas de componentes, controles de arquitectura y CI.
 
-## Inicio
+## Crear un proyecto
+
+Cloná este repositorio, instalá el Bun de `.bun-version` y una versión de Node compatible con `package.json`. Desde la raíz ejecutá lo siguiente.
+
+```sh
+bun install --frozen-lockfile
+bun run init:app
+```
+
+Elegí con las flechas y Enter. En la lista de módulos, marcá con Espacio y confirmá con Enter. El asistente sugiere el directorio padre (`..`) para que la aplicación quede al lado de la plantilla. Antes de crearla muestra el plan. Ctrl+C cancela. Nunca sobrescribe una carpeta existente.
+
+### Desde la línea de comandos
+
+```sh
+# TanStack Start en Cloudflare, sin módulos opcionales
+bun run init:app --name mi-proyecto --output-dir ..
+cd ../mi-proyecto
+bun install
+bun dev
+```
+
+```sh
+# Desde la plantilla, simulá Next.js en Vercel sin escribir archivos
+bun run init:app --name tienda --output-dir .. --framework next --target vercel --features auth,pwa --dry-run --json
+```
+
+Con `--name` se aplican los valores predeterminados a las opciones omitidas. Con flags, `--output-dir` usa el directorio actual si lo omitís. Usá `--no-input` en automatizaciones, `--json` para obtener el resultado en stdout y `--help` para ver el contrato completo. El generador escribe archivos locales. Instalá las dependencias en el proyecto nuevo y versioná su `bun.lock` antes de activar CI.
+
+| Opción          | Qué incorpora                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------------- |
+| `auth`          | Better Auth con Google, ruta de servidor, cliente y esquema. Incluye `database`.                     |
+| `database`      | Drizzle ORM con Neon Postgres y comandos para generar y aplicar migraciones.                         |
+| `r2`            | Files SDK y el binding privado `UPLOADS` de Cloudflare.                                              |
+| `observability` | Errores de ejecución y promesas rechazadas en la consola del navegador, sin enviar datos a terceros. |
+| `pwa`           | Manifiesto, ícono y aviso sin conexión. El service worker se registra en producción.                 |
+
+El README de cada proyecto detalla las credenciales y los servicios que necesitás configurar. El asistente no publica ni crea recursos remotos.
+
+## Trabajar con la demo de este repositorio
+
+El botón **Use this template** de GitHub copia el repositorio completo, incluido el asistente. La demo de referencia usa Next.js 16.5 (App Router), Cloudflare Workers y R2 mediante [OpenNext](https://opennext.js.org/cloudflare/get-started). Los siguientes comandos corresponden a esa demo.
 
 1. En GitHub elegí **Use this template**. Cloná el repositorio nuevo.
 2. Instalá Node.js (`^22.22.2 || ^24.15.0 || >=26.0.0`) y la versión de Bun indicada en `.bun-version`. Esa versión incluye `bun check` (el chequeo de tipos, que reporta lo mismo que `tsc` unas 15 veces más rápido), `bun lint` y `bun fmt`. Para `bun run lint:all` hacen falta además [uv](https://docs.astral.sh/uv/) y [gitleaks](https://github.com/gitleaks/gitleaks).

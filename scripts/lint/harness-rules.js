@@ -206,7 +206,7 @@ const UI_PRIMITIVE_PACKAGES = [
   "@headlessui/react",
 ]
 const UI_BOUNDARY_ID = "ui-primitives-outside-shared-components"
-const OUTER_LAYERS = ["adapters", "server", "app", "components"]
+const OUTER_LAYERS = ["adapters", "server", "app", "routes", "components"]
 const layers = (names) => names.map((name) => ({ kind: "layer", name }))
 const packages = (names) => names.map((name) => ({ kind: "package", name }))
 

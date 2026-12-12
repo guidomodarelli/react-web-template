@@ -59,15 +59,27 @@
     {
       "id": "schema-rejects-documented-value",
       "errorType": "Un esquema de validación rechaza un valor que la regla o la documentación del mismo cambio permiten.",
-      "occurrences": [],
+      "occurrences": [
+        {
+          "reviewer": "agent",
+          "url": "own review",
+          "at": "2026-12-12T02:25:10Z"
+        }
+      ],
       "promotedAt": "2026-11-28T16:59:00Z",
       "verifications": [
         {
           "kind": "test",
           "file": "scripts/review-findings.test.ts",
           "title": "acepta `own review` como origen de una ocurrencia y rechaza otro texto que no sea un enlace"
+        },
+        {
+          "kind": "test",
+          "file": "scripts/create-project/features/auth.test.ts.tpl",
+          "title": "permite consultar una sesión anónima desde el origen local documentado"
         }
-      ]
+      ],
+      "extendedAt": ["2026-12-12T02:28:07Z"]
     },
     {
       "id": "check-message-without-reason",
