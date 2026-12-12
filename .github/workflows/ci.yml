@@ -106,6 +106,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: bun run build
+      - run: bun x playwright install --with-deps chromium
+      - run: bun run test:preview
 
   browser:
     name: Interfaz en Chromium

@@ -1,19 +1,19 @@
 # React Web Template
 
-Starter reutilizable con TanStack Start, Cloudflare Workers, R2, Files SDK y ReUI.
+Plantilla con Next.js 16.5 (App Router), React Compiler, Cloudflare Workers, R2, Files SDK y ReUI. [OpenNext](https://opennext.js.org/cloudflare/get-started) adapta el build de Next.js para Workers.
 
 ## Inicio
 
 1. En GitHub elegí **Use this template**. Cloná el repositorio nuevo.
-2. Instalá Node.js 22.15 o posterior y la versión de Bun indicada en `.bun-version`. Esa versión incluye `bun check` (el chequeo de tipos, que reporta lo mismo que `tsc` unas 15 veces más rápido), `bun lint` y `bun fmt`. Para `bun run lint:all` hacen falta además [uv](https://docs.astral.sh/uv/) y [gitleaks](https://github.com/gitleaks/gitleaks).
-3. Ejecutá `bun install --frozen-lockfile` y `bun dev`. Abrí la URL que indique Vite.
+2. Instalá Node.js (`^22.22.2 || ^24.15.0 || >=26.0.0`) y la versión de Bun indicada en `.bun-version`. Esa versión incluye `bun check` (el chequeo de tipos, que reporta lo mismo que `tsc` unas 15 veces más rápido), `bun lint` y `bun fmt`. Para `bun run lint:all` hacen falta además [uv](https://docs.astral.sh/uv/) y [gitleaks](https://github.com/gitleaks/gitleaks).
+3. Ejecutá `bun install --frozen-lockfile` y `bun dev`. Abrí la URL que indique Next.js.
 4. Subí una imagen o un archivo de texto. La aplicación usa R2 local y permite descargar el mismo archivo.
 
-El demo de archivos solo se habilita en desarrollo. Para exponer un flujo de archivos en producción, integrá el módulo de almacenamiento con la autenticación y los permisos de tu aplicación. El binding R2 opera sin claves S3. Para subir directamente desde el navegador con URLs firmadas, consultá el [modo híbrido de Files SDK](https://files-sdk.dev/docs/adapters/r2).
+La demo de archivos solo se habilita en desarrollo. Para exponer un flujo de archivos en producción, integrá el módulo de almacenamiento con la autenticación y los permisos de tu aplicación. El binding R2 opera sin claves S3. Para subir directamente desde el navegador con URLs firmadas, consultá el [modo híbrido de Files SDK](https://files-sdk.dev/docs/adapters/r2).
 
 ## Entorno local con Portless
 
-Con Node.js 24 o posterior, ejecutá `bun run dev:local` y abrí la URL que imprima Portless. El nombre sale de `package.json`. Cambialo al generar el proyecto para distinguir tus apps locales. `bun dev` arranca Vite directamente y es la opción para probar el callback local de Google en un puerto fijo. [Configuración de Portless](https://portless.sh/configuration)
+Con Node.js 24.15 o una versión compatible posterior, ejecutá `bun run dev:local` y abrí la URL que imprima Portless. El nombre sale de `package.json`. Cambialo al generar el proyecto para distinguir tus apps locales. `bun dev` arranca Next.js directamente y es la opción para probar el callback local de Google en un puerto fijo. [Configuración de Portless](https://portless.sh/configuration)
 
 ## Cloudflare
 
@@ -26,7 +26,7 @@ bun run deploy:staging
 bun run deploy:production
 ```
 
-`setup:check` valida la configuración local y regenera los tipos con Wrangler. `deploy` ejecuta esa validación antes del build. Agregá `--dry-run` a cualquiera de los comandos de despliegue para compilar y verificar el paquete sin publicarlo. La verificación local no comprueba la existencia de buckets remotos. El build y CI funcionan sin iniciar sesión en Cloudflare. [Entornos del plugin de Cloudflare](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/)
+`setup:check` valida la configuración local y regenera los tipos con Wrangler. `deploy` ejecuta esa validación antes del build. Agregá `--dry-run` a cualquiera de los comandos de despliegue para compilar y verificar el paquete sin publicarlo. La verificación local no comprueba la existencia de buckets remotos. El build y CI funcionan sin iniciar sesión en Cloudflare. [Entornos de Wrangler](https://developers.cloudflare.com/workers/wrangler/environments/)
 
 ## Arquitectura, datos y cuentas
 
@@ -42,7 +42,7 @@ Guardá los datos locales de desarrollo en `.data/dev` y los temporales en `.dat
 
 `bun run lint:all` corre `golfo-lint all`, de [@golfo/lint](https://github.com/guidomodarelli/golfo-lint): el lint con el preset (`bun lint --type-aware`), código duplicado (jscpd), archivos, exports y dependencias sin uso (knip), ciclos y límites entre capas (dependency-cruiser), estilos (Stylelint), React (react-doctor), workflows de GitHub Actions (actionlint y zizmor) y secretos (gitleaks). Falla si alguno falla. Se llama `lint:all` y no `lint` porque Bun ejecuta un script `lint` del proyecto en lugar de su propio `bun lint`. Para correr uno solo: `bunx golfo-lint <análisis>` (por ejemplo `unused` o `workflows`).
 
-knip usa la configuración compartida de @golfo/lint, sin `knip.config.js`: ya acepta el módulo `cloudflare:workers`, los subcomandos de Bun, las partes de los componentes de ReUI y los scripts que lanzan las pruebas. `.dependency-cruiser.js` solo le pasa el `tsconfig.json`; los módulos generados, como el árbol de rutas de TanStack Router, quedan fuera de los valores compartidos. Las actions de los workflows van fijadas por SHA.
+knip usa la configuración compartida de @golfo/lint, sin `knip.config.js`: ya acepta el módulo `cloudflare:workers`, los subcomandos de Bun, las partes de los componentes de ReUI y los scripts que lanzan las pruebas. `.dependency-cruiser.js` solo le pasa el `tsconfig.json`; los artefactos de Next.js y OpenNext se generan en `.next/` y `.open-next/`. Las actions de los workflows van fijadas por SHA.
 
 ## Pruebas
 
@@ -92,8 +92,8 @@ Para **Better Interfaces**, consultá [aifroui.dev/skills](https://aifroui.dev/s
 
 | Comando                          | Uso                                                                                    |
 | -------------------------------- | -------------------------------------------------------------------------------------- |
-| `bun dev`                        | Servidor local en el runtime Workers                                                   |
-| `bun run build`                  | Build de cliente y servidor                                                            |
+| `bun dev`                        | Next.js en Node con R2 local                                                           |
+| `bun run build`                  | Compilar Next.js y empaquetar el Worker                                                |
 | `bun run preview`                | Previsualizar el build de producción                                                   |
 | `bun check`                      | Verificar tipos                                                                        |
 | `bun lint --type-aware`          | Bun con el preset de @golfo/lint                                                       |
@@ -110,7 +110,9 @@ Para **Better Interfaces**, consultá [aifroui.dev/skills](https://aifroui.dev/s
 | `bun run data:clean`             | Limpiar datos descartables de `.data`                                                  |
 | `bun run db:branch:check`        | Verificar ramas de prueba de Neon                                                      |
 
-Para las verificaciones de interfaz, instalá Chromium con `bun x playwright install chromium` y ejecutá `bun run test:ui`. La prueba abre el demo real de archivos con el servidor local y mide la jerarquía del título, la etiqueta y la ayuda, junto con el espaciado a 320, 360 y 1280 px.
+Para comprobar el paquete de producción, ejecutá `bun run build` y después `bun run test:preview`. Playwright levanta el Worker local y comprueba que el formulario esté ausente y que los endpoints de subida y descarga devuelvan 404. Ambas suites de navegador requieren Chromium.
+
+Para las verificaciones de interfaz en desarrollo, instalá Chromium con `bun x playwright install chromium` y ejecutá `bun run test:ui`. La prueba abre la demo real de archivos con el servidor local y mide la jerarquía del título, la etiqueta y la ayuda, junto con el espaciado a 320, 360 y 1280 px.
 
 El harness de lint exige que las primitivas de Radix UI, Base UI y Headless UI se importen desde los componentes compartidos de `src/components/ui`. Las páginas y los flujos consumen esos componentes. Ejecutá `bun run check:review-findings` para comprobar ejemplos aceptados y rechazados. Si el proyecto adopta otra biblioteca de primitivas, incorporala a la regla existente.
 

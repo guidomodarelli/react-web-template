@@ -2,13 +2,13 @@
 
 Cada proyecto parte con arquitectura hexagonal. Creá los módulos cuando aparezca el primer caso de uso y separalos por capacidad, por ejemplo archivos o facturación.
 
-| Ubicación sugerida             | Responsabilidad                                                                                                                  |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `src/domain/<capacidad>/`      | Entidades, decisiones y reglas de negocio en TypeScript.                                                                         |
-| `src/application/<capacidad>/` | Casos de uso y puertos de repositorio, identidad o almacenamiento que necesitan esos casos.                                      |
-| `src/adapters/inbound/`        | Traducción de HTTP, rutas y acciones de TanStack Start a comandos o consultas. `src/routes/` puede cumplir ese rol directamente. |
-| `src/adapters/outbound/`       | Implementaciones de Drizzle/Neon, Better Auth y Files SDK/R2.                                                                    |
-| `src/server/`                  | Composición de adaptadores y casos de uso por solicitud o por operación.                                                         |
+| Ubicación sugerida             | Responsabilidad                                                                                                        |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `src/domain/<capacidad>/`      | Entidades, decisiones y reglas de negocio en TypeScript.                                                               |
+| `src/application/<capacidad>/` | Casos de uso y puertos de repositorio, identidad o almacenamiento que necesitan esos casos.                            |
+| `src/adapters/inbound/`        | Traducción de HTTP, rutas y acciones de Next.js a comandos o consultas. `src/app/` puede cumplir ese rol directamente. |
+| `src/adapters/outbound/`       | Implementaciones de Drizzle/Neon, Better Auth y Files SDK/R2.                                                          |
+| `src/server/`                  | Composición de adaptadores y casos de uso por solicitud o por operación.                                               |
 
 Las dependencias apuntan hacia el dominio. Recibí adaptadores por los puertos del caso de uso. Mantené los esquemas SQL, las sesiones del proveedor, los bindings de Workers y los tipos HTTP en sus adaptadores.
 

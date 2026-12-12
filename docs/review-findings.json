@@ -309,6 +309,25 @@
           "title": "cancel corta el grupo del comando aunque su proceso principal ya haya salido"
         }
       ]
+    },
+    {
+      "id": "r2-response-body-consumed",
+      "errorType": "La descarga lee dos veces el cuerpo de R2 y corta la respuesta después de que la interfaz ya mostró el enlace.",
+      "occurrences": [
+        {
+          "reviewer": "agent",
+          "url": "own review",
+          "at": "2026-12-12T02:02:10Z"
+        }
+      ],
+      "promotedAt": "2026-12-12T02:03:14Z",
+      "verifications": [
+        {
+          "kind": "e2e",
+          "file": "tests/browser/upload-before-hydration.browser.ts",
+          "title": "subir antes de que React hidrate no envía el formulario como página nueva y la subida se completa después"
+        }
+      ]
     }
   ]
 }

@@ -47,7 +47,7 @@ Cada pantalla existe para una tarea: diseñala para que esa tarea salga rápido,
 
 El registro de pantallas principales es `tests/browser/main-screens.ts` (`mainScreens`). Cada pantalla con ruta propia tiene una entrada con su ruta, la dirección de prueba (con sus datos), su protagonista (rol y nombre accesible) y su tarea más frecuente con el máximo de clics que cuesta hoy. Las rutas de `/api` no son pantallas.
 
-- **Pantalla registrada** (`tests/browser/main-screens.test.ts`, en `bun run test`): compara el registro con las rutas de `src/routeTree.gen.ts`. Una pantalla nueva sin entrada, o una entrada de una ruta que ya no existe, hace fallar la prueba.
+- **Pantalla registrada** (`tests/browser/main-screens.test.ts`, en `bun run test`): compara el registro con las páginas de `src/app/` del App Router. Una pantalla nueva sin entrada, o una entrada de una ruta que ya no existe, hace fallar la prueba.
 - **Lo principal a la vista** (`tests/browser/main-first.browser.ts`, en `bun run test:ui`): el protagonista de cada pantalla entra completo en el primer viewport a 1440x900 y a 390x844.
 - **Clics de la tarea frecuente** (mismo archivo): la tarea de cada pantalla se hace en Chromium contando los clics reales y falla si pasa de `maxClicks`. Fijalo en lo que cuesta hoy; bajarlo cuando el flujo mejora es parte del cambio.
 - **Botones de solo ícono** (mismo archivo): todo botón o link sin texto visible tiene nombre accesible y muestra un tooltip al pasar el mouse y al recibir el foco.
@@ -64,7 +64,7 @@ Para sumar una pantalla, agregá su entrada a `mainScreens` en el mismo cambio q
 
 ## Stack
 
-- Usá TanStack Start, React y TypeScript. Mantené activo React Compiler con el plugin oficial de Babel.
+- Usá Next.js 16.5 con App Router, React y TypeScript. Consultá la documentación de la versión instalada en `node_modules/next/dist/docs/` y revisá los avisos de seguridad de Next.js al actualizar. Mantené activo React Compiler en `next.config.ts`. Usá componentes de servidor por defecto y reservá `"use client"` para la parte interactiva.
 - Elegí ReUI por defecto para componentes y bloques. Instalá sus componentes mediante shadcn. Usá `cnfast` desde `@/lib/utils` para las clases, también al incorporar código generado.
 - Usá Zod para datos externos y Temporal para fechas. Evaluá `@js-temporal/polyfill` según el soporte requerido.
 - Elegí TanStack Table para tablas interactivas y TanStack Query para datos del servidor. Usá estado local de React primero y Zustand para estado de cliente compartido.
@@ -74,7 +74,7 @@ Para sumar una pantalla, agregá su entrada a `mainScreens` en el mismo cambio q
 
 ## Arquitectura y datos
 
-- Aplicá [arquitectura hexagonal](docs/architecture.md) desde el primer caso de uso. Mantené el dominio independiente de TanStack Start, Better Auth, Drizzle y Cloudflare.
+- Aplicá [arquitectura hexagonal](docs/architecture.md) desde el primer caso de uso. Mantené el dominio independiente de Next.js, Better Auth, Drizzle y Cloudflare.
 - Usá Drizzle ORM con Neon Postgres para persistencia relacional y Drizzle Kit para migraciones.
 - Definí si cada recurso es global, privado por usuario o compartido por tenant. Aplicá el alcance autorizado en repositorios, almacenamiento y caché. Validá membresía y permisos en el servidor.
 - Imponé invariantes, no implementaciones: una regla o una verificación automática exige un resultado observable (los datos externos se validan en el borde, una capa no importa a otra, un cambio entre capas tiene su e2e) y deja libre cómo lograrlo. No fijes una librería, un patrón ni una forma de escribir el código que el proyecto no haya decidido ya.
@@ -122,7 +122,7 @@ Cada nivel detecta errores que el anterior no ve: las pruebas aisladas no muestr
 
 1. Pruebas chicas: dominio, casos de uso con puertos de prueba y componentes con el runner de Bun. Siempre deben pasar.
 2. Integración: adaptadores contra sus dependencias reales o desechables (una rama de Neon, un bucket de prueba). Obligatorias cuando el cambio toca `src/adapters` o `src/server`.
-3. Recorridos end-to-end con Playwright contra el build: obligatorios cuando el cambio cruza componentes, por ejemplo una pantalla y la función de servidor o la base que la respalda, una sesión o un permiso. La plantilla no trae Playwright: sumalo con el primer flujo que cruce la interfaz y el servidor, y desde ahí cada flujo así suma su recorrido.
+3. Recorridos end-to-end con Playwright contra el build: obligatorios cuando el cambio cruza componentes, por ejemplo una pantalla y la función de servidor o la base que la respalda, una sesión o un permiso. Ejecutá `bun run test:ui` para desarrollo y `bun run test:preview` después de `bun run build` para el Worker empaquetado. Cada flujo que cruce la interfaz y el servidor suma su recorrido.
 
 - Cuando el cambio cruza capas, repasá los seis tipos de defecto de frontera de `docs/defectos-de-frontera.md` (desajuste de interfaz, propagación de estado, ciclo de vida de recursos, dependencia del entorno, permisos en el build empaquetado y propagación de errores a la interfaz) y sumá el recorrido o la verificación que falte.
 - Saltear un nivel obligatorio deja la tarea sin terminar. Si no se puede correr, informalo como pendiente con el motivo.

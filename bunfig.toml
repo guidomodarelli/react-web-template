@@ -1,6 +1,11 @@
 [test]
-pathIgnorePatterns = [".data/**"]
+pathIgnorePatterns = [".data/**", ".next/**", ".open-next/**"]
 
 [fmt]
 semi = false
-ignorePatterns = ["src/routeTree.gen.ts", "worker-configuration.d.ts"]
+ignorePatterns = [
+  ".next/**",
+  ".open-next/**",
+  "next-env.d.ts",
+  "worker-configuration.d.ts",
+]

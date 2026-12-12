@@ -27,12 +27,11 @@ function deploy() {
     )
   }
 
-  // Windows treats environment names case-insensitively.
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([key]) => !overriddenVariables.has(key.toUpperCase()),
-    ),
-  )
+  // En Windows los nombres de las variables no distinguen mayúsculas de minúsculas.
+  const env = { ...process.env }
+  for (const key of Object.keys(env)) {
+    if (overriddenVariables.has(key.toUpperCase())) delete env[key]
+  }
   env.CLOUDFLARE_ENV = target
 
   const deployOptions: string[] = []
@@ -41,15 +40,27 @@ function deploy() {
   if (values.message) deployOptions.push("--message", values.message)
 
   const steps = [
-    ["run", "setup:check"],
-    ["run", "build"],
-    ["run", "wrangler", "deploy", ...deployOptions],
+    { args: ["run", "setup:check"], env },
+    {
+      args: ["run", "opennextjs-cloudflare", "build", "--env", target],
+      env: { ...env, NODE_ENV: "production" as const },
+    },
+    {
+      args: ["run", "wrangler", "deploy", "--env", target, ...deployOptions],
+      // El Worker ya está empaquetado. Evitá que Wrangler delegue otra vez en
+      // OpenNext, que carga .env.production aun al desplegar en staging.
+      env: { ...env, OPEN_NEXT_DEPLOY: "true" },
+    },
   ]
-  for (const args of steps) {
-    const result = spawnSync(process.execPath, ["--no-env-file", ...args], {
-      env: args[1] === "build" ? { ...env, NODE_ENV: "production" } : env,
-      stdio: "inherit",
-    })
+  for (const step of steps) {
+    const result = spawnSync(
+      process.execPath,
+      ["--no-env-file", ...step.args],
+      {
+        env: step.env,
+        stdio: "inherit",
+      },
+    )
     if (result.error) throw result.error
     if (result.status !== 0) {
       process.exitCode = result.status ?? 1

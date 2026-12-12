@@ -2,11 +2,11 @@ import type { Page } from "@playwright/test"
 
 /**
  * Registro de las pantallas principales de la aplicación para las verificaciones de «Lo principal primero»
- * (AGENTS.md). Cada pantalla con ruta propia tiene una entrada: `main-screens.test.ts` falla si una ruta de
- * `src/routeTree.gen.ts` no figura acá, y `main-first.browser.ts` recorre cada entrada en Chromium.
+ * (AGENTS.md). Cada pantalla con ruta propia tiene una entrada: `main-screens.test.ts` falla si una página de
+ * `src/app` no figura acá, y `main-first.browser.ts` recorre cada entrada en Chromium.
  */
 export interface MainScreen {
-  /** Ruta tal como figura en `src/routeTree.gen.ts`, con sus parámetros (`/items/$id`). */
+  /** Ruta de App Router con sus parámetros (`/items/[id]`), sin grupos ni slots. */
   route: string
   /** Dirección concreta que se abre en la prueba. Lleva los datos de prueba de la ruta (`/items/demo-1`). */
   url: string

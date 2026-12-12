@@ -38,7 +38,6 @@ it.each([
         env: {
           ...process.env,
           CLOUDFLARE_ENV: "",
-          CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH: "",
         },
       })
       expect(result.status).toBe(1)
@@ -86,7 +85,6 @@ it.each([
         env: {
           ...process.env,
           CLOUDFLARE_ENV: inherited,
-          CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH: "",
         },
       })
       expect(result.status).toBe(1)

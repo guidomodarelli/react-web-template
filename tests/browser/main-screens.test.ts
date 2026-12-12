@@ -1,35 +1,69 @@
-import { readFileSync } from "node:fs"
+import { globSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { mainScreens, NON_SCREEN_ROUTE_PREFIX } from "./main-screens"
 
-const ROUTE_TREE_FILE = "src/routeTree.gen.ts"
+const APP_DIRECTORY = "src/app"
 
-/** Rutas de `FileRoutesByFullPath` en el árbol generado por TanStack Router. */
-function readRoutes(): string[] {
-  const source = readFileSync(ROUTE_TREE_FILE, "utf8")
-  const block = /interface FileRoutesByFullPath \{([^}]*)\}/.exec(source)
-  return [...(block?.[1] ?? "").matchAll(/'([^']+)':/g)].map(
-    (match) => match[1],
-  )
+/**
+ * Convierte los archivos de página de App Router en rutas públicas sin depender de un build previo.
+ * @param pages - Archivos relativos a src/app.
+ * @returns Rutas únicas sin carpetas privadas, grupos, slots ni vistas interceptadas.
+ */
+function screenRoutes(pages: string[]): string[] {
+  const routes = new Set<string>()
+  for (const page of pages) {
+    const segments = page.replaceAll("\\", "/").split("/").slice(0, -1)
+    if (
+      segments.some(
+        (segment) => segment.startsWith("_") || segment.startsWith("(."),
+      )
+    )
+      continue
+    const visible = segments.filter(
+      (segment) =>
+        !segment.startsWith("@") &&
+        !(segment.startsWith("(") && segment.endsWith(")")),
+    )
+    const route = `/${visible.join("/")}`.replaceAll("%5F", "_")
+    if (
+      route !== NON_SCREEN_ROUTE_PREFIX &&
+      !route.startsWith(`${NON_SCREEN_ROUTE_PREFIX}/`)
+    )
+      routes.add(route)
+  }
+  return [...routes]
 }
 
-const isScreen = (route: string) =>
-  route !== NON_SCREEN_ROUTE_PREFIX &&
-  !route.startsWith(`${NON_SCREEN_ROUTE_PREFIX}/`)
+const routes = screenRoutes(
+  globSync("**/page.{js,jsx,ts,tsx}", { cwd: APP_DIRECTORY }),
+)
 
 describe("registro de pantallas principales", () => {
-  it("lee las rutas del árbol generado", () => {
+  it("conserva los parámetros y agrupa las vistas de cada ruta pública", () => {
     expect(
-      readRoutes().length,
-      `ERROR: no se pudieron leer las rutas de ${ROUTE_TREE_FILE}. POR QUÉ: sin ellas el control de pantallas registradas no compara nada y daría por buena cualquier ruta nueva. CÓMO: corré bun run dev o bun run build para regenerar el árbol, o ajustá readRoutes en tests/browser/main-screens.test.ts si TanStack Router cambió el formato.`,
+      screenRoutes([
+        "page.tsx",
+        "(tienda)/items/[id]/page.tsx",
+        "(tienda)/items/[id]/@precio/page.tsx",
+        "_datos/page.jsx",
+        "api/page.tsx",
+        "@modal/(.)items/[id]/page.tsx",
+        "%5Fperfil\\page.tsx",
+      ]),
+      "ERROR: se identificaron mal las pantallas de App Router. POR QUÉ: el registro debe cubrir cada URL pública una sola vez. CÓMO: revisá screenRoutes en tests/browser/main-screens.test.ts.",
+    ).toEqual(["/", "/items/[id]", "/_perfil"])
+  })
+
+  it("encuentra páginas públicas en App Router", () => {
+    expect(
+      routes.length,
+      `ERROR: no se encontraron páginas en ${APP_DIRECTORY}. POR QUÉ: sin ellas el control de pantallas registradas no compara nada. CÓMO: agregá una página en src/app o revisá el patrón de archivos en tests/browser/main-screens.test.ts.`,
     ).toBeGreaterThan(0)
   })
 
   it("tiene una entrada por cada pantalla del router", () => {
     const registered = new Set(mainScreens.map((screen) => screen.route))
-    const missing = readRoutes()
-      .filter(isScreen)
-      .filter((route) => !registered.has(route))
+    const missing = routes.filter((route) => !registered.has(route))
 
     expect(
       missing,
@@ -38,14 +72,13 @@ describe("registro de pantallas principales", () => {
   })
 
   it("no registra rutas que ya no existen", () => {
-    const routes = new Set(readRoutes())
     const stale = mainScreens
       .map((screen) => screen.route)
-      .filter((route) => !routes.has(route))
+      .filter((route) => !routes.includes(route))
 
     expect(
       stale,
-      `ERROR: ${stale.join(", ")} está en el registro pero no en ${ROUTE_TREE_FILE}. POR QUÉ: una entrada huérfana hace fallar la prueba de Chromium con una página que no existe. CÓMO: borrá o corregí la entrada en tests/browser/main-screens.ts.`,
+      `ERROR: ${stale.join(", ")} está en el registro pero no en ${APP_DIRECTORY}. POR QUÉ: una entrada huérfana hace fallar la prueba de Chromium con una página que no existe. CÓMO: borrá o corregí la entrada en tests/browser/main-screens.ts.`,
     ).toEqual([])
   })
 })
