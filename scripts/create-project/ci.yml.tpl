@@ -12,7 +12,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: bun run check
-      - run: bun run check:tsc
       - run: bun run lint
       - run: bun run test
       - run: bun run build

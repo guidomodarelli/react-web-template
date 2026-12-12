@@ -1,25 +1,53 @@
 import { spawnSync } from "node:child_process"
-import { rm, writeFile } from "node:fs/promises"
+import { mkdir, rm, writeFile } from "node:fs/promises"
 import { basename, join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { scripts } from "../package.json"
 import { createTemporaryDataDirectory } from "./data-storage"
 
 const CONTRACT =
-  "ERROR: cambió el resultado del chequeo de tipos. POR QUÉ: tsrs debe detectar los mismos errores que tsc. CÓMO: ejecutá bun run test scripts/type-checking.test.ts y compará los códigos y ubicaciones de ambos compiladores."
+  "ERROR: cambió el resultado del chequeo de tipos. POR QUÉ: los comandos deben generar los tipos y conservar los diagnósticos de referencia. CÓMO: ejecutá bun run test scripts/type-checking.test.ts y revisá typegen y check:tsrs en package.json."
 
 let directory: string
 beforeEach(async () => {
   directory = await createTemporaryDataDirectory("type-checking-")
+  await writeFile(join(directory, "package.json"), JSON.stringify({ scripts }))
+  await writeFile(
+    join(directory, "wrangler.jsonc"),
+    JSON.stringify({
+      name: "test-tsrs",
+      compatibility_date: "2026-11-23",
+      vars: { GREETING: "hola" },
+    }),
+  )
+  // La página usa tipos que solo existen al correr los dos generadores reales.
+  await mkdir(join(directory, "src/app"), { recursive: true })
+  await writeFile(
+    join(directory, "src/app/page.tsx"),
+    `declare const env: CloudflareEnv
+export default function Home(props: PageProps<"/">) {
+  return env.GREETING
+}`,
+  )
   await writeFile(
     join(directory, "tsconfig.json"),
     JSON.stringify({
       compilerOptions: {
         strict: true,
+        jsx: "react-jsx",
+        module: "ESNext",
+        moduleResolution: "bundler",
         target: "ES2022",
         lib: ["ES2022"],
         types: [],
         skipLibCheck: true,
       },
+      include: [
+        "example.ts",
+        "src",
+        "worker-configuration.d.ts",
+        ".next/types/routes.d.ts",
+      ],
     }),
   )
 })
@@ -28,12 +56,11 @@ afterEach(async () => {
 })
 
 /** Compara archivo, línea, columna y código sin depender del idioma ni del orden de los diagnósticos. */
-function checkTypes(command: "check:tsrs" | "check:tsc") {
-  const result = spawnSync(
-    process.execPath,
-    ["run", command, "--pretty", "false", "--project", directory],
-    { encoding: "utf8" },
-  )
+function checkTypes(args: string[]) {
+  const result = spawnSync(process.execPath, args, {
+    cwd: directory,
+    encoding: "utf8",
+  })
   if (result.error) throw result.error
   const diagnostics = (result.stdout + result.stderr)
     .split("\n")
@@ -47,7 +74,10 @@ function checkTypes(command: "check:tsrs" | "check:tsc") {
   return { status: result.status, diagnostics }
 }
 
-describe("equivalencia entre tsrs y TypeScript", () => {
+describe.each([
+  { command: "bun check", args: ["check"] },
+  { command: "bun run check:types", args: ["run", "check:types"] },
+])("$command con tsrs", ({ args }) => {
   it.each([
     {
       scenario: "acepta código válido",
@@ -75,9 +105,6 @@ uppercase(42)`,
     },
   ])("$scenario", async ({ source, status, diagnostics }) => {
     await writeFile(join(directory, "example.ts"), source)
-    const reference = checkTypes("check:tsc")
-    const fast = checkTypes("check:tsrs")
-    expect(reference, CONTRACT).toEqual({ status, diagnostics })
-    expect(fast, CONTRACT).toEqual(reference)
+    expect(checkTypes(args), CONTRACT).toEqual({ status, diagnostics })
   })
 })

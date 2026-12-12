@@ -45,7 +45,7 @@ El README de cada proyecto detalla las credenciales y los servicios que necesit�
 El botón **Use this template** de GitHub copia el repositorio completo, incluido el asistente. La demo de referencia usa Next.js 16.5 (App Router), Cloudflare Workers y R2 mediante [OpenNext](https://opennext.js.org/cloudflare/get-started). Los siguientes comandos corresponden a esa demo.
 
 1. En GitHub elegí **Use this template**. Cloná el repositorio nuevo.
-2. Instalá Node.js (`^22.22.2 || ^24.15.0 || >=26.0.0`) y la versión de Bun indicada en `.bun-version`. Esa versión incluye `bun check`, `bun lint` y `bun fmt`. Para `bun run lint:all` hacen falta además [uv](https://docs.astral.sh/uv/) y [gitleaks](https://github.com/gitleaks/gitleaks).
+2. Instalá Node.js (`^22.22.2 || ^24.15.0 || >=26.0.0`) y la versión de Bun indicada en `.bun-version`. Esa versión incluye `bun lint` y `bun fmt`. Para `bun run lint:all` hacen falta además [uv](https://docs.astral.sh/uv/) y [gitleaks](https://github.com/gitleaks/gitleaks).
 3. Ejecutá `bun install --frozen-lockfile` y `bun dev`. Abrí la URL que indique Next.js.
 4. Subí una imagen o un archivo de texto. La aplicación usa R2 local y permite descargar el mismo archivo.
 
@@ -74,9 +74,9 @@ Usá la [guía de arquitectura hexagonal y aislamiento](docs/architecture.md) pa
 
 ## Chequeo de tipos
 
-En esta demo, ejecutá `bun run check:types` después de instalar, cambiar rutas o modificar bindings. Primero genera los tipos de Wrangler y Next.js. Después ejecuta [tsrs](https://github.com/oxc-project/tsrs) con `--fast`, sin emitir archivos ni compartir la caché incremental de TypeScript. Si ya tenés los tipos al día, usá `bun run check:tsrs` para repetir solo el análisis.
+Ejecutá `bun check` después de instalar, cambiar rutas o modificar bindings. En la raíz, ese comando invoca `bun run check:types`, que genera los tipos de Wrangler y Next.js. Después ejecuta [tsrs](https://github.com/oxc-project/tsrs) con `--fast`, sin emitir archivos ni compartir la caché incremental de TypeScript. Si ya tenés los tipos al día, usá `bun run check:tsrs` para repetir solo el análisis.
 
-La CI también ejecuta `bun run check:tsc` con los tipos ya generados. Mantenemos TypeScript 6 para las herramientas que dependen de su API, como `typescript-eslint`, y como segunda comprobación mientras tsrs está en versión candidata. En la raíz, `bun check` sigue siendo el verificador nativo de Bun. En las aplicaciones generadas, `bun run check` prepara los tipos del framework y usa tsrs.
+La CI y el pre-push usan el mismo chequeo con tsrs. Mantenemos TypeScript 6 para las herramientas que dependen de su API, como `typescript-eslint`. Next.js conserva su validación interna durante el build. En las aplicaciones generadas, `bun run check` prepara los tipos del framework y usa tsrs.
 
 ## Hooks y datos locales
 
@@ -141,10 +141,9 @@ Para **Better Interfaces**, consultá [aifroui.dev/skills](https://aifroui.dev/s
 | `bun dev`                        | Next.js en Node con R2 local                                                           |
 | `bun run build`                  | Compilar Next.js y empaquetar el Worker                                                |
 | `bun run preview`                | Previsualizar el build de producción                                                   |
-| `bun run check:types`            | Generar los tipos y verificarlos con tsrs                                              |
+| `bun check`                      | Generar los tipos y verificarlos con tsrs                                              |
+| `bun run check:types`            | Ejecutar el mismo chequeo del pre-push y la CI                                         |
 | `bun run check:tsrs`             | Verificar con tsrs sin regenerar los tipos                                             |
-| `bun run check:tsc`              | Contrastar los tipos generados con TypeScript 6                                        |
-| `bun check`                      | Verificar con el comando nativo de Bun                                                 |
 | `bun lint --type-aware`          | Bun con el preset de @golfo/lint                                                       |
 | `bun run lint:all`               | Todos los análisis de @golfo/lint (`golfo-lint all`)                                   |
 | `bun run check:review-findings`  | Verificar los hallazgos de revisión promovidos ([registro](docs/review-findings.json)) |

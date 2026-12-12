@@ -23,7 +23,7 @@ Cambiale el título y la descripción al sitio antes de publicarlo. Revisá \`pu
 
 ## Validación y publicación
 
-Ejecutá \`bun run check\` para generar los tipos y verificarlos con \`tsrs --fast\`. Si las rutas y los bindings no cambiaron, podés repetir solo la comprobación con \`bun run check:tsrs\`. La CI ejecuta después \`bun run check:tsc\` como segunda verificación con TypeScript 6, cuya API también usa el linter.
+Ejecutá \`bun run check\` para generar los tipos y verificarlos con \`tsrs --fast\`. Es un alias de \`bun run check:types\`. Si las rutas y los bindings no cambiaron, podés repetir solo la comprobación con \`bun run check:tsrs\`. El linter usa la API de TypeScript 6.
 
 Completá la validación con \`bun run lint\`, \`bun run test\` y \`bun run build\`. Probá el resultado con \`bun run preview\`.
 
@@ -37,7 +37,7 @@ ${featureInstructions(options)}`
 - Usá ${framework} con React y TypeScript. Las rutas van en \`${routes}/\`. Conservá React Compiler.
 - Usá componentes compartidos con ReUI, Tailwind y \`cnfast\`. Verificá los flujos en escritorio y móvil, con teclado y nombres accesibles.
 - Mantené el dominio en \`src/domain\`, los casos de uso en \`src/application\`, los adaptadores en \`src/adapters\` y la composición de servidor en \`src/server\`. Validá datos externos con Zod y permisos en el servidor.
-- Agregá pruebas de comportamiento por cada cambio. Ejecutá \`bun run check\` y después \`bun run check:tsc\`, \`bun run lint\`, \`bun run test\` y \`bun run build\`. No publiques sin autorización.
+- Agregá pruebas de comportamiento por cada cambio. Ejecutá \`bun run check\`, \`bun run lint\`, \`bun run test\` y \`bun run build\`. No publiques sin autorización.
 `,
   }
 }

@@ -52,21 +52,21 @@ async function packages(input: ProjectOptions) {
 
 describe.each(FRAMEWORKS)("chequeos de tipos de %s", (framework) => {
   it.each(TARGETS)(
-    "incluye ambos compiladores y sus comandos en %s",
+    "verifica los tipos con tsrs y mantiene la API de TypeScript para el lint en %s",
     async (target) => {
       const project = await generatedManifest({ ...options, framework, target })
       expect(
         project,
-        "ERROR: faltan herramientas o comandos de tipos en la aplicación generada. POR QUÉ: la CI necesita tsrs y TypeScript para comprobar cada proyecto. CÓMO: revisá scripts/create-project/base.ts y ejecutá bun run test scripts/create-project/generate.test.ts.",
+        "ERROR: faltan herramientas o comandos de tipos en la aplicación generada. POR QUÉ: el chequeo usa tsrs y el lint necesita la API de TypeScript. CÓMO: revisá scripts/create-project/base.ts y ejecutá bun run test scripts/create-project/generate.test.ts.",
       ).toMatchObject({
         devDependencies: {
           tsrs: templateTools.tsrs,
           typescript: templateTools.typescript,
         },
         scripts: {
-          check: templateScripts["check:types"],
+          check: templateScripts.check,
+          "check:types": templateScripts["check:types"],
           "check:tsrs": templateScripts["check:tsrs"],
-          "check:tsc": templateScripts["check:tsc"],
         },
       })
     },

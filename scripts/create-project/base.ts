@@ -73,9 +73,9 @@ export function basePreset(options: ProjectOptions): Preset {
       "public/robots.txt": "User-agent: *\nAllow: /\nDisallow: /api/\n",
     },
     scripts: {
-      check: scripts["check:types"],
+      check: scripts.check,
+      "check:types": scripts["check:types"],
       "check:tsrs": scripts["check:tsrs"],
-      "check:tsc": scripts["check:tsc"],
       test: "bun test --no-env-file src",
       lint: "bun lint --type-aware",
       shadcn: "shadcn",

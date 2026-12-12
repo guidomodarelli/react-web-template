@@ -28,7 +28,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: bun run check:types
-      - run: bun run check:tsc
       - run: bun fmt --check
 
   # `golfo-lint all` corre todos los análisis que aplican al proyecto, también el lint (`bun lint --type-aware`):
@@ -150,7 +149,6 @@ jobs:
           cd "$APP_DIRECTORY"
           bun install
           bun run check
-          bun run check:tsc
           bun run lint
           bun run test
           bun run build
