@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs"
-import { dependencies, devDependencies } from "../../package.json"
+import { dependencies, devDependencies, scripts } from "../../package.json"
 import components from "../../components.json"
 import type { Preset, ProjectOptions } from "./contract"
 
@@ -73,6 +73,9 @@ export function basePreset(options: ProjectOptions): Preset {
       "public/robots.txt": "User-agent: *\nAllow: /\nDisallow: /api/\n",
     },
     scripts: {
+      check: scripts.check,
+      "check:types": scripts["check:types"],
+      "check:tsrs": scripts["check:tsrs"],
       test: "bun test --no-env-file src",
       lint: "bun lint --type-aware",
       shadcn: "shadcn",
@@ -99,6 +102,7 @@ export function basePreset(options: ProjectOptions): Preset {
       eslint: devDependencies.eslint,
       jsdom: devDependencies.jsdom,
       shadcn: devDependencies.shadcn,
+      tsrs: devDependencies.tsrs,
       typescript: devDependencies.typescript,
       vitest: devDependencies.vitest,
     },

@@ -32,7 +32,12 @@ import {
  * era la suma (~36 s medidos contra ~25 s en paralelo). CI repite el conjunto completo, build incluido.
  */
 const checks: ParallelCommand[] = [
-  { id: "types", label: "Comprobar tipos", command: "bun", args: ["check"] },
+  {
+    id: "types",
+    label: "Comprobar tipos con tsrs",
+    command: "bun",
+    args: ["run", "check:types"],
+  },
   {
     id: "lint",
     label: "Revisar lint",

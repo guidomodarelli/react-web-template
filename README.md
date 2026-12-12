@@ -45,7 +45,7 @@ El README de cada proyecto detalla las credenciales y los servicios que necesit�
 El botón **Use this template** de GitHub copia el repositorio completo, incluido el asistente. La demo de referencia usa Next.js 16.5 (App Router), Cloudflare Workers y R2 mediante [OpenNext](https://opennext.js.org/cloudflare/get-started). Los siguientes comandos corresponden a esa demo.
 
 1. En GitHub elegí **Use this template**. Cloná el repositorio nuevo.
-2. Instalá Node.js (`^22.22.2 || ^24.15.0 || >=26.0.0`) y la versión de Bun indicada en `.bun-version`. Esa versión incluye `bun check` (el chequeo de tipos, que reporta lo mismo que `tsc` unas 15 veces más rápido), `bun lint` y `bun fmt`. Para `bun run lint:all` hacen falta además [uv](https://docs.astral.sh/uv/) y [gitleaks](https://github.com/gitleaks/gitleaks).
+2. Instalá Node.js (`^22.22.2 || ^24.15.0 || >=26.0.0`) y la versión de Bun indicada en `.bun-version`. Esa versión incluye `bun lint` y `bun fmt`. Para `bun run lint:all` hacen falta además [uv](https://docs.astral.sh/uv/) y [gitleaks](https://github.com/gitleaks/gitleaks).
 3. Ejecutá `bun install --frozen-lockfile` y `bun dev`. Abrí la URL que indique Next.js.
 4. Subí una imagen o un archivo de texto. La aplicación usa R2 local y permite descargar el mismo archivo.
 
@@ -72,9 +72,15 @@ bun run deploy:production
 
 Usá la [guía de arquitectura hexagonal y aislamiento](docs/architecture.md) para decidir cómo separar datos por empresa o por usuario y cómo persistirlos con Drizzle y Neon. Si el proyecto tiene cuentas, aplicá la [receta de Better Auth con Google](docs/better-auth.md), que incluye la configuración de Google Cloud y el registro local de usuarios de prueba.
 
+## Chequeo de tipos
+
+Ejecutá `bun check` después de instalar, cambiar rutas o modificar bindings. En la raíz, ese comando invoca `bun run check:types`, que genera los tipos de Wrangler y Next.js. Después ejecuta [tsrs](https://github.com/oxc-project/tsrs) con `--fast`, sin emitir archivos ni compartir la caché incremental de TypeScript. Si ya tenés los tipos al día, usá `bun run check:tsrs` para repetir solo el análisis.
+
+La CI y el pre-push usan el mismo chequeo con tsrs. Mantenemos TypeScript 6 para las herramientas que dependen de su API, como `typescript-eslint`. Next.js conserva su validación interna durante el build. En las aplicaciones generadas, `bun run check` prepara los tipos del framework y usa tsrs.
+
 ## Hooks y datos locales
 
-`bun install` habilita el hook `pre-push` de `.githooks` con `git config core.hooksPath`, sin dependencias. Antes de subir, el hook exige un checkout limpio y corre `bun run check:pre-push`: revisa el tamaño de `.data` y después ejecuta a la vez `bun check`, `bun lint --type-aware`, `bun run check:review-findings` y `bun run test`, cada uno en su proceso. Muestra cada chequeo al terminar (la salida completa solo de los que fallan, sin mezclarla con la de los otros) y un resumen con el tiempo en paralelo contra la suma en serie. Con `NO_COLOR`, sin terminal, en CI o dentro de un agente de IA la salida va en texto plano y sin spinner; Ctrl+C (SIGINT) o SIGTERM cortan los chequeos junto con sus procesos hijos y salen con 130 o 143. Definí `GIT_HOOKS=0` al instalar para no habilitarlo.
+`bun install` habilita el hook `pre-push` de `.githooks` con `git config core.hooksPath`, sin dependencias. Antes de subir, el hook exige un checkout limpio y corre `bun run check:pre-push`: revisa el tamaño de `.data` y después ejecuta a la vez `bun run check:types`, `bun lint --type-aware`, `bun run check:review-findings` y `bun run test`, cada uno en su proceso. Muestra cada chequeo al terminar (la salida completa solo de los que fallan, sin mezclarla con la de los otros) y un resumen con el tiempo en paralelo contra la suma en serie. Con `NO_COLOR`, sin terminal, en CI o dentro de un agente de IA la salida va en texto plano y sin spinner; Ctrl+C (SIGINT) o SIGTERM cortan los chequeos junto con sus procesos hijos y salen con 130 o 143. Definí `GIT_HOOKS=0` al instalar para no habilitarlo.
 
 Guardá los datos locales de desarrollo en `.data/dev` y los temporales en `.data/tmp/<tarea>`. `bun run data:clean` lista las compilaciones, cachés y temporales sin uso con su tamaño y antigüedad, y los borra si confirmás (`-- --yes` borra sin preguntar y `-- --json` devuelve un informe). Nunca toca lo persistente ni lo que tenga un proceso activo. El pre-push falla si lo no persistente supera `DATA_LIMIT_MB` (150 MB por defecto; `0` desactiva el límite).
 
@@ -135,7 +141,9 @@ Para **Better Interfaces**, consultá [aifroui.dev/skills](https://aifroui.dev/s
 | `bun dev`                        | Next.js en Node con R2 local                                                           |
 | `bun run build`                  | Compilar Next.js y empaquetar el Worker                                                |
 | `bun run preview`                | Previsualizar el build de producción                                                   |
-| `bun check`                      | Verificar tipos                                                                        |
+| `bun check`                      | Generar los tipos y verificarlos con tsrs                                              |
+| `bun run check:types`            | Ejecutar el mismo chequeo del pre-push y la CI                                         |
+| `bun run check:tsrs`             | Verificar con tsrs sin regenerar los tipos                                             |
 | `bun lint --type-aware`          | Bun con el preset de @golfo/lint                                                       |
 | `bun run lint:all`               | Todos los análisis de @golfo/lint (`golfo-lint all`)                                   |
 | `bun run check:review-findings`  | Verificar los hallazgos de revisión promovidos ([registro](docs/review-findings.json)) |

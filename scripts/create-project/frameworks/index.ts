@@ -128,7 +128,6 @@ export function frameworkPreset(options: ProjectOptions): Preset {
         options.target === "cloudflare"
           ? "bun run cf:types && " + typegen
           : typegen,
-      check: "bun run typegen && tsc --noEmit",
     },
   }
 }

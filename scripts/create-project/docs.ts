@@ -23,7 +23,9 @@ Cambiale el título y la descripción al sitio antes de publicarlo. Revisá \`pu
 
 ## Validación y publicación
 
-Ejecutá \`bun run check\` para generar los tipos y comprobar TypeScript, \`bun run lint\`, \`bun run test\` y \`bun run build\`. Probá el resultado con \`bun run preview\`.
+Ejecutá \`bun run check\` para generar los tipos y verificarlos con \`tsrs --fast\`. Es un alias de \`bun run check:types\`. Si las rutas y los bindings no cambiaron, podés repetir solo la comprobación con \`bun run check:tsrs\`. El linter usa la API de TypeScript 6.
+
+Completá la validación con \`bun run lint\`, \`bun run test\` y \`bun run build\`. Probá el resultado con \`bun run preview\`.
 
 ${deploy} Usá \`bun run deploy\` solo cuando quieras publicar.
 
