@@ -17,11 +17,6 @@
       "count": 1
     }
   },
-  "scripts/deploy-cloudflare.test.ts": {
-    "review-findings/temporary-files-outside-data": {
-      "count": 1
-    }
-  },
   "scripts/install-git-hooks.test.ts": {
     "review-findings/temporary-files-outside-data": {
       "count": 1

@@ -412,7 +412,9 @@ export async function removeDataEntries(
 }
 
 /** Lee el límite en MB de `DATA_LIMIT_MB`. `0` desactiva el límite. */
-export function readDataLimitMb(environment: NodeJS.ProcessEnv = process.env) {
+export function readDataLimitMb(
+  environment: Partial<NodeJS.ProcessEnv> = process.env,
+) {
   const raw = environment[DATA_LIMIT_ENV]
   if (raw === undefined || raw.trim() === "") return DEFAULT_DATA_LIMIT_MB
   const limit = Number(raw)

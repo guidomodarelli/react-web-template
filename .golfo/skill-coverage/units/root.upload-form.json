@@ -1,0 +1,40 @@
+{
+  "description": "Subida y descarga local de archivos en R2 desde la portada.",
+  "discovery": {
+    "confidence": "high",
+    "signals": ["single action upload"]
+  },
+  "entries": [
+    {
+      "path": "src/components/upload-form.tsx",
+      "symbol": "UploadForm"
+    },
+    {
+      "path": "src/app/page.tsx",
+      "symbol": "default"
+    }
+  ],
+  "hierarchy": {
+    "module": "root",
+    "page": "/",
+    "section": "UploadForm",
+    "subflow": "upload"
+  },
+  "id": "root.upload-form",
+  "kind": "ui-flow",
+  "origin": "discovered",
+  "routes": ["/"],
+  "schemaVersion": 1,
+  "dependsOn": [
+    {
+      "path": "src/app/api/uploads/route.ts",
+      "symbol": "POST",
+      "reason": "El formulario envía el archivo por HTTP."
+    },
+    {
+      "path": "src/app/api/uploads/[id]/route.ts",
+      "symbol": "GET",
+      "reason": "La vista previa y la descarga usan la URL del archivo."
+    }
+  ]
+}

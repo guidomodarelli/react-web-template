@@ -14,7 +14,7 @@ Activá esta receta cuando el proyecto tenga cuentas. El inicio de sesión está
    | Staging          | `https://staging.example.com/api/auth/callback/google` |
    | Producción       | `https://app.example.com/api/auth/callback/google`     |
 
-4. Usá clientes separados para producción y desarrollo. Configurá `BETTER_AUTH_URL` con el origen exacto de cada entorno y completá los requisitos de publicación de Google que correspondan a tu audiencia y scopes. Para Google local, arrancá con `bun dev --port 3000 --strictPort` y usá la URL `localhost` registrada. Portless queda disponible para el flujo local con email y contraseña.
+4. Usá clientes separados para producción y desarrollo. Configurá `BETTER_AUTH_URL` con el origen exacto de cada entorno y completá los requisitos de publicación de Google que correspondan a tu audiencia y scopes. Para Google local, arrancá con `bun dev --port 3000` y usá la URL `localhost` registrada. Portless queda disponible para el flujo local con email y contraseña.
 
 [Proveedor Google de Better Auth](https://better-auth.com/docs/authentication/google) · [Reglas OAuth de Google](https://developers.google.com/identity/protocols/oauth2/web-server)
 
@@ -46,7 +46,7 @@ export function createAuth(
   },
 ) {
   const localCredentials =
-    __LOCAL_DEV_SERVER__ &&
+    process.env.NODE_ENV === "development" &&
     config.environment === "local" &&
     config.localCredentialsEnabled === "true"
   if (!config.google && !localCredentials) {
@@ -68,13 +68,13 @@ export function createAuth(
 
 Generá el esquema de Better Auth con `bunx auth generate --config <archivo-de-configuracion>`. Revisá e incorporá las tablas generadas al esquema de Drizzle que usa el adaptador. Configurá Drizzle Kit para leer ese esquema y conectarse al Neon del entorno de destino. Ejecutá `bunx drizzle-kit generate`, versioná la migración y aplicala con `bunx drizzle-kit migrate`. El archivo para el CLI debe poder cargar su configuración fuera de Workers. Pasale credenciales del entorno de desarrollo al generar el esquema.
 
-Montá `auth.handler(request)` para `GET` y `POST` en `/api/auth/$` con la ruta de servidor de TanStack Start. En el cliente, usá `createAuthClient` de `better-auth/react` y llamá a `authClient.signIn.social({ provider: "google", callbackURL: "/" })`. Con Organization, agregá `organizationClient()` desde `better-auth/client/plugins` y verificá membresía y permisos desde el servidor antes de operar sobre datos.
+Montá `auth.handler(request)` para `GET` y `POST` en `src/app/api/auth/[...all]/route.ts`. Creá la instancia de autenticación por solicitud para usar los bindings del Worker. En el cliente, usá `createAuthClient` de `better-auth/react` y llamá a `authClient.signIn.social({ provider: "google", callbackURL: "/" })`. Con Organization, agregá `organizationClient()` desde `better-auth/client/plugins` y verificá membresía y permisos desde el servidor antes de operar sobre datos.
 
-[Adaptador Drizzle](https://better-auth.com/docs/adapters/drizzle) · [Better Auth con TanStack Start](https://better-auth.com/docs/integrations/tanstack)
+[Adaptador Drizzle](https://better-auth.com/docs/adapters/drizzle) · [Better Auth con Next.js](https://better-auth.com/docs/integrations/next)
 
 ## 3. Crear usuarios de prueba localmente
 
-Usá una rama de Neon de desarrollo y configurá `LOCAL_CREDENTIALS_ENABLED=true` en `.dev.vars`. Pasá ese valor a `localCredentialsEnabled` y `APP_ENV` a `environment`. Mantené las dos condiciones del servidor, `__LOCAL_DEV_SERVER__` y `environment === "local"`. Con Portless, usá en `BETTER_AUTH_URL` el origen que imprime `bun run dev:local`.
+Usá una rama de Neon de desarrollo y configurá `LOCAL_CREDENTIALS_ENABLED=true` en `.dev.vars`. Pasá ese valor a `localCredentialsEnabled` y `APP_ENV` a `environment`. Mantené las dos condiciones del servidor, `process.env.NODE_ENV === "development"` y `environment === "local"`. Con Portless, usá en `BETTER_AUTH_URL` el origen que imprime `bun run dev:local`.
 
 Mostrá un formulario de prueba únicamente en ese modo. Creá usuarios con `authClient.signUp.email({ name, email, password })` e iniciá sesión con `authClient.signIn.email({ email, password })`. Usá cuentas y contraseñas ficticias en pruebas y fixtures. En staging y producción, el build desactiva tanto el alta como el inicio de sesión por contraseña aunque aparezca la variable local. Para probar solo email y contraseña, dejá vacías las credenciales OAuth de desarrollo y omití `config.google` al componer el adaptador. El proveedor Google es obligatorio en despliegues con cuentas.
 

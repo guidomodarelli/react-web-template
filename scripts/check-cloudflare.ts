@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process"
 import { styleText } from "node:util"
-import { loadEnv } from "vite"
+import { loadEnvConfig, resetEnv } from "@next/env"
 import { unstable_readConfig } from "wrangler"
 
 const CONFIG_PATH = "wrangler.jsonc"
@@ -9,15 +9,15 @@ const PLACEHOLDER_BUCKET_PREFIX = "replace-with-your-"
 const STORAGE_BINDING = "UPLOADS"
 
 function checkDeployment() {
-  const cloudflare = loadEnv("production", process.cwd(), "CLOUDFLARE_")
+  const { combinedEnv: cloudflare } = loadEnvConfig(process.cwd())
   const environment = cloudflare.CLOUDFLARE_ENV || undefined
-  const configPath =
-    cloudflare.CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH || CONFIG_PATH
+  // Los valores de .env.production son del build y no deben pasar a Wrangler.
+  resetEnv()
   const target = environment ? `env.${environment}` : "principal"
   console.log(styleText("cyan", `Cloudflare · ${target}`))
   console.log("[1/2] Verificar nombre y binding R2")
 
-  const config = unstable_readConfig({ config: configPath, env: environment })
+  const config = unstable_readConfig({ config: CONFIG_PATH, env: environment })
   const uploads = config.r2_buckets.find(
     ({ binding }) => binding === STORAGE_BINDING,
   )
@@ -28,7 +28,7 @@ function checkDeployment() {
     config.name.startsWith(`${PLACEHOLDER_WORKER}-`)
   ) {
     throw new Error(
-      `Configurá el nombre del Worker en ${configPath} (${target}).`,
+      `Configurá el nombre del Worker en ${CONFIG_PATH} (${target}).`,
     )
   }
   if (
@@ -36,7 +36,7 @@ function checkDeployment() {
     uploads.bucket_name.startsWith(PLACEHOLDER_BUCKET_PREFIX)
   ) {
     throw new Error(
-      `Configurá el bucket de ${STORAGE_BINDING} en ${configPath} (${target}).`,
+      `Configurá el bucket de ${STORAGE_BINDING} en ${CONFIG_PATH} (${target}).`,
     )
   }
   console.log(
@@ -44,7 +44,7 @@ function checkDeployment() {
   )
 
   console.log("[2/2] Regenerar tipos de Cloudflare")
-  const args = ["run", "cf:types", "--config", configPath]
+  const args = ["--no-env-file", "run", "cf:types", "--config", CONFIG_PATH]
   if (environment) args.push("--env", environment)
   const types = spawnSync(process.execPath, args, { stdio: "inherit" })
   if (types.status !== 0) {

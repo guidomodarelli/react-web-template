@@ -1,0 +1,187 @@
+{
+  "latest": null,
+  "schemaVersion": 1,
+  "skill": "nextjs-route-ui-boundaries",
+  "unitId": "root.upload-form",
+  "verified": {
+    "baseline": {
+      "analyzer": "babel-tokens/1",
+      "branch": "feat/next-16-5",
+      "commit": "0fde52051798a126a8249566dcb1a85c93dd007e",
+      "files": {
+        "src/components/upload-form.tsx": "8f1b585e50fe9c97",
+        "src/app/page.tsx": "293ee0802de5a2ed",
+        "src/app/api/uploads/route.ts": "cbbf66722a320427",
+        "src/app/api/uploads/[id]/route.ts": "423091e5bc72bb3f",
+        "src/app/global-error.tsx": "d73e8d6c26117f45",
+        "src/app/layout.tsx": "3162820bd965f138",
+        "src/app/not-found.tsx": "d649f501561e45a3",
+        "next.config.ts": "e5e247b648a9eca4",
+        "src/lib/upload-policy.ts": "576fd348208db471",
+        "src/components/ui/alert.tsx": "e8af8c0d8f25285f",
+        "src/components/upload-demo.tsx": "9781316faf0b6cc8",
+        "src/server/storage.ts": "1050ed3d0d4693b4",
+        "src/styles.css": "053c80762db40c9c",
+        "src/components/page-message.tsx": "63876dee8958cb10",
+        "src/lib/utils.ts": "9cc6cd6aa298920a"
+      },
+      "fingerprint": "sha256:381419d500df6136a3f29a0e1f07f74645f65f52083aef561f09076047faf908",
+      "inputs": {
+        "pkg:next": "ab5eb0d19dedf87d",
+        "pkg:react": "2525187488489f6a",
+        "pkg:react-dom": "e7045a77c27c12ef",
+        "src/components/upload-form.tsx#<module>": "5cede401bb031cc8",
+        "src/components/upload-form.tsx#UploadForm/upload": "7117e8fa7efbbd35",
+        "src/components/upload-form.tsx#uploadResult": "d283a131bce312f6",
+        "pkg:zod": "c9ef55f7d58ddca4",
+        "src/components/upload-form.tsx#UploadForm~shell": "372ae8e9520e6f5c",
+        "src/components/upload-form.tsx#UploadResult": "91fcf29fd393c9c4",
+        "src/components/upload-form.tsx#useHydrated": "d73eb19116ca6391",
+        "src/components/upload-form.tsx#subscribeToNothing": "4f75435a10930618",
+        "src/app/page.tsx#<module>": "2da3ec2294295eb1",
+        "src/app/page.tsx#HomePage": "57d7381d0a6c9401",
+        "src/app/api/uploads/route.ts#<module>": "2da3ec2294295eb1",
+        "src/app/api/uploads/route.ts#POST": "d373befd76ddcc96",
+        "src/app/api/uploads/route.ts#MAX_MULTIPART_BYTES": "956da4dacb2c9c38",
+        "src/app/api/uploads/route.ts#MAX_MULTIPART_OVERHEAD_BYTES": "bb2299d6ff499dbe",
+        "src/app/api/uploads/[id]/route.ts#<module>": "2da3ec2294295eb1",
+        "src/app/api/uploads/[id]/route.ts#GET": "44805c51b6f0423b",
+        "src/app/global-error.tsx#<module>": "f6c825332a4f9eeb",
+        "src/app/global-error.tsx#GlobalError": "63325b0a8c3f4cd9",
+        "src/app/layout.tsx#<module>": "aa8ff996623a2749",
+        "src/app/layout.tsx#metadata.title": "984208ae70f41800",
+        "src/app/layout.tsx#metadata~frame": "00729b1d9945389d",
+        "src/app/layout.tsx#RootLayout": "d5151757e02d66f9",
+        "src/app/not-found.tsx#<module>": "2da3ec2294295eb1",
+        "src/app/not-found.tsx#NotFound": "f4f7601f5c71d267",
+        "next.config.ts#<module>": "b03db2b521af6f41",
+        "pkg:@opennextjs/cloudflare": "07fd9d69e4335fad",
+        "next.config.ts#nextConfig.reactCompiler": "caa971d3a1eef6ef",
+        "next.config.ts#nextConfig.agentRules": "74c37713a933a3bd",
+        "next.config.ts#nextConfig.experimental": "dadc8ec48eb55856",
+        "next.config.ts#nextConfig.devIndicators": "745289f093bba7e7",
+        "next.config.ts#nextConfig~frame": "fb2186eb74c9b5ba",
+        "src/lib/upload-policy.ts#<module>": "2da3ec2294295eb1",
+        "src/lib/upload-policy.ts#fileKeySchema": "70a6594e5080e117",
+        "src/components/ui/alert.tsx#<module>": "2da3ec2294295eb1",
+        "src/components/ui/alert.tsx#Alert": "7d9eff033ed5c08e",
+        "pkg:class-variance-authority": "6efde6f6680767e5",
+        "src/components/ui/alert.tsx#alertVariants": "88df9886be208e3e",
+        "src/components/ui/alert.tsx#AlertTitle": "9f2e90e1556096a1",
+        "src/components/upload-demo.tsx#<module>": "2da3ec2294295eb1",
+        "src/components/upload-demo.tsx#UploadDemo": "b6b24cffbb69c3d2",
+        "src/lib/upload-policy.ts#MAX_UPLOAD_BYTES": "b80e26371fbef5d2",
+        "src/server/storage.ts#<module>": "2da3ec2294295eb1",
+        "src/server/storage.ts#getStorage": "00541ded2f612fde",
+        "pkg:files-sdk": "2af4f07e32b7c2bc",
+        "src/lib/upload-policy.ts#uploadFileSchema": "ff3e64ac7a43d7f1",
+        "src/lib/upload-policy.ts#fileTypes": "f85fae985dc15b60",
+        "src/styles.css#*": "053c80762db40c9c",
+        "src/components/page-message.tsx#<module>": "2da3ec2294295eb1",
+        "src/components/page-message.tsx#PageMessage": "8cab9d8d94fc96d7",
+        "src/lib/utils.ts#<module>": "2da3ec2294295eb1",
+        "pkg:cnfast": "b2c707e74f893e1a"
+      },
+      "signals": {
+        "src/components/upload-form.tsx#UploadForm/upload": {
+          "awaits": 2,
+          "fetch": 1
+        },
+        "src/app/api/uploads/route.ts#POST": {
+          "awaits": 2,
+          "projectCalls": 1
+        },
+        "src/app/api/uploads/[id]/route.ts#GET": {
+          "awaits": 3,
+          "projectCalls": 1
+        },
+        "src/app/global-error.tsx#GlobalError": {
+          "effects": 1
+        },
+        "src/server/storage.ts#getStorage": {
+          "projectCalls": 1
+        }
+      },
+      "uncommittedFiles": [
+        "next.config.ts",
+        "src/app/api/uploads/[id]/route.ts",
+        "src/app/api/uploads/route.ts",
+        "src/app/global-error.tsx",
+        "src/app/layout.tsx",
+        "src/app/not-found.tsx",
+        "src/app/page.tsx",
+        "src/components/page-message.tsx",
+        "src/components/upload-demo.tsx",
+        "src/components/upload-form.tsx",
+        "src/server/storage.ts"
+      ]
+    },
+    "evidence": [
+      {
+        "kind": "review",
+        "outcome": "pass",
+        "recordedAt": "2026-12-12T02:03:04.884Z",
+        "source": "attested",
+        "summary": "Portada estática y layout de servidor. Solo UploadForm hidrata interacción en desarrollo. Los dos handlers rechazan el acceso fuera de desarrollo antes de resolver R2. La descarga conserva el stream de R2. Se verificaron las convenciones de Next.js 16.5.1 para layout, parámetros, 404 y recuperación global. La portada no espera datos ni requiere skeleton."
+      },
+      {
+        "command": "npx --yes bun@1.4.5-canary.20261123.1 lint --type-aware src",
+        "durationMs": 2383,
+        "exitCode": 0,
+        "kind": "command",
+        "outcome": "pass",
+        "outputSha256": "4b0abbf07c18f0d2c807c7ca52482f13e5982a9f435f2838bd6ec26d078964a6",
+        "recordedAt": "2026-12-12T02:03:07.345Z",
+        "source": "witnessed",
+        "summary": "exit code 0"
+      },
+      {
+        "command": "npx --yes bun@1.4.5-canary.20261123.1 run test src",
+        "durationMs": 1112,
+        "exitCode": 0,
+        "kind": "test",
+        "outcome": "pass",
+        "outputSha256": "a65cd58275be602ceeace34106e3ed76fb714ebc483669a13017a6e9b21f5eca",
+        "recordedAt": "2026-12-12T02:03:08.538Z",
+        "source": "witnessed",
+        "summary": "exit code 0"
+      },
+      {
+        "kind": "browser",
+        "outcome": "pass",
+        "recordedAt": "2026-12-12T02:03:39.963Z",
+        "source": "attested",
+        "summary": "Chromium sin JavaScript contra next start, en 390 y 1440 px. La portada devuelve 200 y el título sin formulario, la URL inexistente devuelve 404 y enlace al inicio. Ambas caben en el ancho disponible.",
+        "tool": "Playwright"
+      }
+    ],
+    "limitations": [],
+    "mode": "full",
+    "pendingChecks": [],
+    "recordedAt": "2026-12-12T02:03:40.224Z",
+    "result": "verified",
+    "runId": "20261212T020256Z-3f96eb",
+    "scope": {
+      "decision": "full",
+      "reasons": ["no previous coverage: the whole unit is analyzed"],
+      "relevantChangesAtBegin": [],
+      "suggestedScope": [
+        "whole unit root.upload-form (/): map the segments that wrap it (layouts, templates, loading, error, not-found), decide the server/client split of each element and the skeleton of each loading state, check the Next.js APIs against the installed version, and verify build, sibling navigation, error containment with retry and the server-rendered shell"
+      ]
+    },
+    "skill": {
+      "definitionFiles": {
+        "SKILL.md": "8ebe02e8b8be97ed",
+        "references/decision-rules.md": "5340413b30d4e7a7",
+        "references/nextjs-apis.md": "f7b4ca088b5daaa2",
+        "references/server-client-split.md": "04a44d419a3c58f0",
+        "references/skeleton-patterns.md": "65d4c31f0f8beb93",
+        "references/version-notes.md": "b6f6488947de60f0"
+      },
+      "definitionHash": "sha256:04c263f204ed9518af2b6222765bf88bd955398d32968f9d74c1ed12354e21c1",
+      "name": "nextjs-route-ui-boundaries",
+      "version": "1.4.0"
+    },
+    "report": "runs/20261212T020256Z-3f96eb.json"
+  }
+}

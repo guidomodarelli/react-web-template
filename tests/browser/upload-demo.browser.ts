@@ -47,23 +47,23 @@ test("distingue el título, la etiqueta y la ayuda del formulario", async ({
   ).toBeGreaterThan(labelStyle.size)
   expect(
     headingStyle.weight,
-    "ERROR: el título no se distingue por peso. POR QUÉ: el peso ayuda a escanear los niveles. CÓMO: diferenciá el peso del título y de la etiqueta en src/components/upload-demo.tsx.",
+    "ERROR: el título no se distingue por peso. POR QUÉ: el peso ayuda a escanear los niveles. CÓMO: diferenciá el peso del título y de la etiqueta en src/components/upload-form.tsx.",
   ).toBeGreaterThan(labelStyle.weight)
   expect(
     labelStyle.size,
-    "ERROR: la ayuda tiene el mismo tamaño que la etiqueta o la supera. POR QUÉ: la etiqueta identifica el control. CÓMO: ajustá sus tamaños en src/components/upload-demo.tsx.",
+    "ERROR: la ayuda tiene el mismo tamaño que la etiqueta o la supera. POR QUÉ: la etiqueta identifica el control. CÓMO: ajustá sus tamaños en src/components/upload-form.tsx.",
   ).toBeGreaterThan(helpStyle.size)
   expect(
     helpStyle.color,
-    "ERROR: la ayuda tiene el mismo color que la etiqueta. POR QUÉ: el color distingue texto secundario. CÓMO: revisá el color semántico de la ayuda en src/components/upload-demo.tsx.",
+    "ERROR: la ayuda tiene el mismo color que la etiqueta. POR QUÉ: el color distingue texto secundario. CÓMO: revisá el color semántico de la ayuda en src/components/upload-form.tsx.",
   ).not.toBe(labelStyle.color)
   expect(
     helpStyle.size,
-    "ERROR: la ayuda visual es demasiado pequeña. POR QUÉ: comunica los límites del archivo. CÓMO: mantené su tamaño en 14 px como mínimo en src/components/upload-demo.tsx.",
+    "ERROR: la ayuda visual es demasiado pequeña. POR QUÉ: comunica los límites del archivo. CÓMO: mantené su tamaño en 14 px como mínimo en src/components/upload-form.tsx.",
   ).toBeGreaterThanOrEqual(minimum.helpSize)
   expect(
     helpStyle.lineHeight / helpStyle.size,
-    "ERROR: la ayuda no tiene interlineado suficiente. POR QUÉ: en un ancho móvil el texto puede ocupar varias líneas. CÓMO: ajustá el interlineado en src/components/upload-demo.tsx.",
+    "ERROR: la ayuda no tiene interlineado suficiente. POR QUÉ: en un ancho móvil el texto puede ocupar varias líneas. CÓMO: ajustá el interlineado en src/components/upload-form.tsx.",
   ).toBeGreaterThanOrEqual(minimum.helpLineSpacing)
   expect(
     labelStyle.top - headingStyle.bottom,
@@ -71,7 +71,7 @@ test("distingue el título, la etiqueta y la ayuda del formulario", async ({
   ).toBeGreaterThanOrEqual(minimum.sectionGap)
   expect(
     helpStyle.top - labelStyle.bottom,
-    "ERROR: la etiqueta y la ayuda quedaron pegadas o superpuestas. POR QUÉ: ambas deben leerse en orden. CÓMO: revisá el espaciado del formulario en src/components/upload-demo.tsx.",
+    "ERROR: la etiqueta y la ayuda quedaron pegadas o superpuestas. POR QUÉ: ambas deben leerse en orden. CÓMO: revisá el espaciado del formulario en src/components/upload-form.tsx.",
   ).toBeGreaterThanOrEqual(minimum.fieldGap)
   expect(
     fileStyle.left,
@@ -79,6 +79,6 @@ test("distingue el título, la etiqueta y la ayuda del formulario", async ({
   ).toBeGreaterThanOrEqual(minimum.pageGutter)
   expect(
     viewportWidth - fileStyle.right,
-    "ERROR: el selector de archivo queda pegado al borde derecho o se desborda. POR QUÉ: el formulario debe caber sin scroll horizontal. CÓMO: revisá su ancho y el padding en src/components/upload-demo.tsx.",
+    "ERROR: el selector de archivo queda pegado al borde derecho o se desborda. POR QUÉ: el formulario debe caber sin scroll horizontal. CÓMO: revisá su ancho y el padding en src/components/upload-form.tsx.",
   ).toBeGreaterThanOrEqual(minimum.pageGutter)
 })

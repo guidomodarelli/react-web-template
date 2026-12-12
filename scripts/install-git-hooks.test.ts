@@ -13,9 +13,12 @@ const repositories: string[] = []
  * Entorno sin las variables `GIT_*` que git define al correr un hook (como `GIT_DIR` en un worktree): heredadas, los
  * comandos de git de la prueba apuntarían al repositorio que corre el pre-push y no al temporal.
  */
-const isolatedEnvironment = Object.fromEntries(
-  Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
-)
+const isolatedEnvironment: NodeJS.ProcessEnv = {
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
+  ),
+  NODE_ENV: "test",
+}
 
 afterEach(() => {
   for (const repository of repositories.splice(0))
@@ -40,7 +43,10 @@ function readHooksPath(repository: string) {
   }).stdout.trim()
 }
 
-function runInstaller(repository: string, environment: NodeJS.ProcessEnv) {
+function runInstaller(
+  repository: string,
+  environment: Partial<NodeJS.ProcessEnv>,
+) {
   return spawnSync("bun", [script], {
     cwd: repository,
     encoding: "utf8",

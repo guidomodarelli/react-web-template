@@ -5,13 +5,14 @@ updates:
     schedule:
       interval: weekly
     groups:
-      tanstack-start:
+      nextjs:
         patterns:
-          - "@tanstack/react-start"
-          - "@tanstack/react-router"
+          - next
+          - "@next/env"
       cloudflare:
         patterns:
-          - "@cloudflare/vite-plugin"
+          - "@opennextjs/cloudflare"
+          - "@cloudflare/workers-types"
           - wrangler
   - package-ecosystem: github-actions
     directory: /

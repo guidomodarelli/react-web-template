@@ -14,7 +14,7 @@ export default defineConfig({
   outputDir: ".data/test/browser",
   use: { baseURL },
   webServer: {
-    command: `bun run dev --host ${host} --port ${port} --strictPort`,
+    command: `bun run dev --hostname ${host} --port ${port}`,
     url: baseURL,
   },
   projects: [

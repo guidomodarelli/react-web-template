@@ -194,8 +194,9 @@ const PROVIDER_PACKAGES = [
   "better-auth",
   "files-sdk",
   "cloudflare:*",
+  "@opennextjs/*",
 ]
-const FRAMEWORK_PACKAGES = ["@tanstack/*", "react", "react-dom"]
+const FRAMEWORK_PACKAGES = ["next", "@tanstack/*", "react", "react-dom"]
 const SHARED_UI_DIRECTORY = "src/components/ui"
 const UI_PRIMITIVE_PACKAGES = [
   "radix-ui",
@@ -205,7 +206,7 @@ const UI_PRIMITIVE_PACKAGES = [
   "@headlessui/react",
 ]
 const UI_BOUNDARY_ID = "ui-primitives-outside-shared-components"
-const OUTER_LAYERS = ["adapters", "server", "routes", "components"]
+const OUTER_LAYERS = ["adapters", "server", "app", "components"]
 const layers = (names) => names.map((name) => ({ kind: "layer", name }))
 const packages = (names) => names.map((name) => ({ kind: "package", name }))
 
@@ -273,7 +274,7 @@ export const HARNESS_RULE_SAMPLES = [
   {
     id: "ui-primitives-shared-wrapper",
     rule: `${LAYER_BOUNDARIES_PLUGIN}/${UI_BOUNDARY_ID}`,
-    file: "src/routes/shared-dialog.tsx",
+    file: "src/app/shared-dialog.tsx",
     compliantFile: `${SHARED_UI_DIRECTORY}/shared-dialog.tsx`,
     violating: 'export { Root as Dialog } from "@radix-ui/react-dialog"\n',
     compliant: 'export { Root as Dialog } from "@radix-ui/react-dialog"\n',

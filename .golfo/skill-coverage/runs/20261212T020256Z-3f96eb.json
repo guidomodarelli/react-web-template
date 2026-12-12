@@ -1,0 +1,92 @@
+{
+  "baseline": {
+    "analyzer": "babel-tokens/1",
+    "branch": "feat/next-16-5",
+    "commit": "0fde52051798a126a8249566dcb1a85c93dd007e",
+    "fingerprint": "sha256:381419d500df6136a3f29a0e1f07f74645f65f52083aef561f09076047faf908",
+    "uncommittedFiles": [
+      "next.config.ts",
+      "src/app/api/uploads/[id]/route.ts",
+      "src/app/api/uploads/route.ts",
+      "src/app/global-error.tsx",
+      "src/app/layout.tsx",
+      "src/app/not-found.tsx",
+      "src/app/page.tsx",
+      "src/components/page-message.tsx",
+      "src/components/upload-demo.tsx",
+      "src/components/upload-form.tsx",
+      "src/server/storage.ts"
+    ],
+    "fileCount": 15,
+    "inputCount": 54
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-12T02:03:04.884Z",
+      "source": "attested",
+      "summary": "Portada estática y layout de servidor. Solo UploadForm hidrata interacción en desarrollo. Los dos handlers rechazan el acceso fuera de desarrollo antes de resolver R2. La descarga conserva el stream de R2. Se verificaron las convenciones de Next.js 16.5.1 para layout, parámetros, 404 y recuperación global. La portada no espera datos ni requiere skeleton."
+    },
+    {
+      "command": "npx --yes bun@1.4.5-canary.20261123.1 lint --type-aware src",
+      "durationMs": 2383,
+      "exitCode": 0,
+      "kind": "command",
+      "outcome": "pass",
+      "outputSha256": "4b0abbf07c18f0d2c807c7ca52482f13e5982a9f435f2838bd6ec26d078964a6",
+      "recordedAt": "2026-12-12T02:03:07.345Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "command": "npx --yes bun@1.4.5-canary.20261123.1 run test src",
+      "durationMs": 1112,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "a65cd58275be602ceeace34106e3ed76fb714ebc483669a13017a6e9b21f5eca",
+      "recordedAt": "2026-12-12T02:03:08.538Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-12T02:03:39.963Z",
+      "source": "attested",
+      "summary": "Chromium sin JavaScript contra next start, en 390 y 1440 px. La portada devuelve 200 y el título sin formulario, la URL inexistente devuelve 404 y enlace al inicio. Ambas caben en el ancho disponible.",
+      "tool": "Playwright"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-12T02:03:40.224Z",
+  "result": "verified",
+  "runId": "20261212T020256Z-3f96eb",
+  "scope": {
+    "decision": "full",
+    "reasons": ["no previous coverage: the whole unit is analyzed"],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit root.upload-form (/): map the segments that wrap it (layouts, templates, loading, error, not-found), decide the server/client split of each element and the skeleton of each loading state, check the Next.js APIs against the installed version, and verify build, sibling navigation, error containment with retry and the server-rendered shell"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "8ebe02e8b8be97ed",
+      "references/decision-rules.md": "5340413b30d4e7a7",
+      "references/nextjs-apis.md": "f7b4ca088b5daaa2",
+      "references/server-client-split.md": "04a44d419a3c58f0",
+      "references/skeleton-patterns.md": "65d4c31f0f8beb93",
+      "references/version-notes.md": "b6f6488947de60f0"
+    },
+    "definitionHash": "sha256:04c263f204ed9518af2b6222765bf88bd955398d32968f9d74c1ed12354e21c1",
+    "name": "nextjs-route-ui-boundaries",
+    "version": "1.4.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-12T02:02:56.879Z",
+  "unitId": "root.upload-form"
+}

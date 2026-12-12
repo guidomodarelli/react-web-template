@@ -5,7 +5,9 @@ import { harnessLintConfig } from "./scripts/lint/harness-rules.js"
 export default [
   {
     ignores: [
-      "src/routeTree.gen.ts",
+      "next-env.d.ts",
+      ".next/**",
+      ".open-next/**",
       "worker-configuration.d.ts",
       "dist/**",
       ".wrangler/**",
