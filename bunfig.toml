@@ -4,6 +4,7 @@ pathIgnorePatterns = [".data/**", ".next/**", ".open-next/**"]
 [fmt]
 semi = false
 ignorePatterns = [
+  "scripts/create-project/ui/vendor/prompts/**",
   ".next/**",
   ".open-next/**",
   "next-env.d.ts",

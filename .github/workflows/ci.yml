@@ -121,11 +121,47 @@ jobs:
       - run: bun x playwright install --with-deps chromium
       - run: bun run test:ui
 
+  generated:
+    name: Proyecto ${{ matrix.framework }} en ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [tanstack, next]
+        target: [cloudflare, vercel]
+    env:
+      APP_FRAMEWORK: ${{ matrix.framework }}
+      APP_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Crear una aplicación independiente con los módulos compatibles
+        run: |
+          features=auth,observability,pwa
+          if [ "$APP_TARGET" = cloudflare ]; then features="$features,r2"; fi
+          bun run init:app --name muestra --output-dir "$RUNNER_TEMP" --no-input \
+            --framework "$APP_FRAMEWORK" --target "$APP_TARGET" --features "$features"
+          echo "APP_DIRECTORY=$RUNNER_TEMP/muestra" >> "$GITHUB_ENV"
+      - name: Instalar y comprobar el proyecto fuera del árbol de la plantilla
+        run: |
+          cd "$APP_DIRECTORY"
+          bun install
+          bun run check
+          bun run lint
+          bun run test
+          bun run build
+      - run: bun x playwright install --with-deps chromium
+      - run: bun run test:generated
+
   # Junta los anteriores: falla si alguno falló, se canceló o se salteó.
   ci:
     name: CI
     if: always()
-    needs: [static, golfo-lint, review-findings, tests, build, browser]
+    needs:
+      [static, golfo-lint, review-findings, tests, build, browser, generated]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

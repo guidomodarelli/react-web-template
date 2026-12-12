@@ -5,6 +5,10 @@ import { harnessLintConfig } from "./scripts/lint/harness-rules.js"
 export default [
   {
     ignores: [
+      "scripts/create-project/ui/vendor/prompts/**",
+      "src/routeTree.gen.ts",
+      ".output/**",
+      ".vercel/**",
       "next-env.d.ts",
       ".next/**",
       ".open-next/**",
