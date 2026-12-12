@@ -103,6 +103,7 @@ Para sumar una pantalla, agregá su entrada a `mainScreens` en el mismo cambio q
 
 ## Validación
 
+- Para comprobar tipos en la raíz, ejecutá `bun run check:types` (genera tipos y corre tsrs) y después `bun run check:tsc` (TypeScript 6). Si los tipos generados siguen vigentes, podés iterar con `bun run check:tsrs`. En los proyectos generados usá `bun run check` y `bun run check:tsc`.
 - Ejecutá `bun check`, `bun lint --type-aware`, `bun run lint:all` (todos los análisis de `golfo-lint all`), `bun run check:review-findings`, `bun fmt --check`, `bun run test` y `bun run build`. Para aplicar formato usá `bun format`.
 - Ejecutá la suite con `bun run test`, que llama a `bun test`. Usá Testing Library para los flujos de aplicación. Conservá los imports de `vitest` cuando usen su API compatible y sus tipos.
 - Usá `@golfo/rp` cuando el proyecto requiera releases versionados.

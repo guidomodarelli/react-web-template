@@ -2,15 +2,22 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { z } from "zod"
+import {
+  devDependencies as templateTools,
+  scripts as templateScripts,
+} from "../../package.json"
 import { createTemporaryDataDirectory } from "../data-storage"
 import {
   DEFAULT_FRAMEWORK,
   DEFAULT_TARGET,
+  FRAMEWORKS,
+  TARGETS,
   type ProjectOptions,
 } from "./contract"
 import { createProject } from "./generate"
 
 const manifest = z.object({
+  scripts: z.record(z.string(), z.string()),
   dependencies: z.record(z.string(), z.string()),
   devDependencies: z.record(z.string(), z.string()),
 })
@@ -32,12 +39,39 @@ afterEach(async () => {
   await rm(temporaryDirectory, { recursive: true })
 })
 
-async function packages(input: ProjectOptions) {
+async function generatedManifest(input: ProjectOptions) {
   const directory = await createProject(input)
   const content = await readFile(join(directory, "package.json"), "utf8")
-  const { dependencies, devDependencies } = manifest.parse(JSON.parse(content))
+  return manifest.parse(JSON.parse(content))
+}
+
+async function packages(input: ProjectOptions) {
+  const { dependencies, devDependencies } = await generatedManifest(input)
   return { ...dependencies, ...devDependencies }
 }
+
+describe.each(FRAMEWORKS)("chequeos de tipos de %s", (framework) => {
+  it.each(TARGETS)(
+    "incluye ambos compiladores y sus comandos en %s",
+    async (target) => {
+      const project = await generatedManifest({ ...options, framework, target })
+      expect(
+        project,
+        "ERROR: faltan herramientas o comandos de tipos en la aplicación generada. POR QUÉ: la CI necesita tsrs y TypeScript para comprobar cada proyecto. CÓMO: revisá scripts/create-project/base.ts y ejecutá bun run test scripts/create-project/generate.test.ts.",
+      ).toMatchObject({
+        devDependencies: {
+          tsrs: templateTools.tsrs,
+          typescript: templateTools.typescript,
+        },
+        scripts: {
+          check: templateScripts["check:types"],
+          "check:tsrs": templateScripts["check:tsrs"],
+          "check:tsc": templateScripts["check:tsc"],
+        },
+      })
+    },
+  )
+})
 
 describe("generación aislada", () => {
   it("crea TanStack Start para Workers sin Next ni módulos opcionales por defecto", async () => {
