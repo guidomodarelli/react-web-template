@@ -65,7 +65,7 @@
     "@opennextjs/cloudflare": "1.21.0",
     "class-variance-authority": "0.7.1",
     "cnfast": "0.2.0",
-    "files-sdk": "3.2.1",
+    "files-sdk": "3.2.2",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
