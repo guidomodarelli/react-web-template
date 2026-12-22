@@ -37,7 +37,7 @@
     "clean:worktrees:check": "cleaner finished-worktrees --dry-run"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261208.1",
+    "@cloudflare/workers-types": "5.20261217.1",
     "@golfo/cleaner": "1.1.1",
     "@golfo/lint": "0.4.1",
     "@interfere/landmines": "0.4.0",
@@ -59,10 +59,10 @@
     "tsrs": "7.1.0-rc.3",
     "typescript": "6.0.3",
     "vitest": "5.1.2",
-    "wrangler": "4.173.1"
+    "wrangler": "4.176.0"
   },
   "dependencies": {
-    "@opennextjs/cloudflare": "1.21.0",
+    "@opennextjs/cloudflare": "1.21.2",
     "class-variance-authority": "0.7.1",
     "cnfast": "0.2.0",
     "files-sdk": "3.2.1",
