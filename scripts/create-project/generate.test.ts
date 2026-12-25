@@ -50,6 +50,25 @@ async function packages(input: ProjectOptions) {
   return { ...dependencies, ...devDependencies }
 }
 
+describe.each(FRAMEWORKS)("instrucciones para agentes de %s", (framework) => {
+  it.each(TARGETS)(
+    "incluye las reglas de simplificación en %s",
+    async (target) => {
+      const directory = await createProject({ ...options, framework, target })
+      const instructions = await readFile(join(directory, "AGENTS.md"), "utf8")
+      const diagnostic =
+        "ERROR: el proyecto generado perdió la regla de simplificación. POR QUÉ: Claude y Codex deben advertir sobre la sobreingeniería antes de implementar. CÓMO: revisá projectDocs y los archivos compartidos de scripts/create-project."
+      expect(instructions, diagnostic).toContain("golfo-kit:kiss")
+      expect(instructions, diagnostic).toContain(
+        "golfo-frontend:ui-simplification",
+      )
+      expect(instructions, diagnostic).toContain("sobreingeniería")
+      const claude = await readFile(join(directory, "CLAUDE.md"), "utf8")
+      expect(claude.trim(), diagnostic).toBe("@AGENTS.md")
+    },
+  )
+})
+
 describe.each(FRAMEWORKS)("chequeos de tipos de %s", (framework) => {
   it.each(TARGETS)(
     "verifica los tipos con tsrs y mantiene la API de TypeScript para el lint en %s",
