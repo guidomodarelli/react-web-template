@@ -60,6 +60,10 @@ Para sumar una pantalla, agregá su entrada a `mainScreens` en el mismo cambio q
 
 ## Skills
 
+- Antes de responder o implementar cada pedido, aplicá `golfo-kit:kiss`. Comprobá si lo que ya existe resuelve la necesidad actual. Si detectás sobreingeniería, avisá antes de construir y proponé una alternativa concreta. Explicá qué trabajo ahorra y qué se pierde. Usala si cumple el objetivo y respeta las decisiones explícitas del usuario.
+- Si el pedido afecta una pantalla o interacción, aplicá también `golfo-frontend:ui-simplification`. Compará los pasos de la tarea habitual y evitá agregar controles o pantallas innecesarios. Conservá datos, accesibilidad, permisos y validaciones.
+- Cargá cada skill aplicable una vez por contexto. Si falta, avisá y seguí estos criterios con las herramientas disponibles.
+
 - Consultá [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) antes de implementar HTML, CSS o APIs del navegador.
 - Usá [Impeccable](https://github.com/pbakaus/impeccable) para diseñar, revisar o pulir la interfaz.
 - Consultá [Better Interfaces](https://aifroui.dev/skills) para decisiones de interfaz cuando la skill esté disponible en tu agente.

@@ -6,6 +6,7 @@ import type { Preset, ProjectOptions } from "./contract"
 const SHARED_FILES = [
   ".bun-version",
   ".github/actions/setup/action.yml",
+  "CLAUDE.md",
   "eslint.config.js",
   "scripts/lint/harness-rules.js",
   "scripts/lint/layer-boundaries.js",

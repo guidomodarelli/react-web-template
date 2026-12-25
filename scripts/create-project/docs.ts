@@ -34,6 +34,10 @@ ${featureInstructions(options)}`
     "README.md": readme.trimEnd() + "\n",
     "AGENTS.md": `# Instrucciones del proyecto
 
+- Antes de responder o implementar cada pedido, aplicá \`golfo-kit:kiss\`. Comprobá si lo que ya existe resuelve la necesidad actual. Si detectás sobreingeniería, avisá antes de construir y proponé una alternativa concreta. Explicá qué trabajo ahorra y qué se pierde. Usala si cumple el objetivo y respeta las decisiones explícitas del usuario.
+- Si el pedido afecta una pantalla o interacción, aplicá también \`golfo-frontend:ui-simplification\`. Compará los pasos de la tarea habitual y evitá agregar controles o pantallas innecesarios. Conservá datos, accesibilidad, permisos y validaciones.
+- Cargá cada skill aplicable una vez por contexto. Si falta, avisá y seguí estos criterios con las herramientas disponibles.
+
 - Usá ${framework} con React y TypeScript. Las rutas van en \`${routes}/\`. Conservá React Compiler.
 - Usá componentes compartidos con ReUI, Tailwind y \`cnfast\`. Verificá los flujos en escritorio y móvil, con teclado y nombres accesibles.
 - Mantené el dominio en \`src/domain\`, los casos de uso en \`src/application\`, los adaptadores en \`src/adapters\` y la composición de servidor en \`src/server\`. Validá datos externos con Zod y permisos en el servidor.
