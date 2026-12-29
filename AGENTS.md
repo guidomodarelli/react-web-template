@@ -1,3 +1,5 @@
+<!-- prettier-ignore-start -->
+
 <!-- BEGIN AGENT-READY MANAGED -->
 <!-- Managed by agent-ready-setup: content inside this block is replaced on every sync. Add project instructions outside it. -->
 ## Rules
@@ -31,6 +33,8 @@ Cuando usuario solicite agregar, modificar o eliminar contenido de cualquier `CL
 
 La referencia `@AGENTS.md` se resuelve relativa al directorio que contiene `CLAUDE.md`.
 <!-- END AGENT-READY MANAGED -->
+
+<!-- prettier-ignore-end -->
 
 # Instrucciones del proyecto
 

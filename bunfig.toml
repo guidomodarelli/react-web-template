@@ -9,4 +9,17 @@ ignorePatterns = [
   ".open-next/**",
   "next-env.d.ts",
   "worker-configuration.d.ts",
+  # Agent Ready verifica estos archivos generados por su contenido exacto.
+  ".agents/agent-ready.lock.json",
+  ".agents/agents/ui-critic.md",
+  ".agents/rules/browser-before-user-questions.md",
+  ".agents/rules/findings-become-checks.md",
+  ".agents/rules/language-consistency.md",
+  ".agents/rules/speculative-complexity-approval.md",
+  ".agents/rules/task-contract.md",
+  ".agents/rules/ui-critique.md",
+  ".agents/rules/user-actions-first.md",
+  ".agents/rules/verify-changes.md",
+  ".agents/skills/agent-browser/evals/eval-config.json",
+  ".claude/agents/ui-critic.md",
 ]
