@@ -89,6 +89,7 @@ export function basePreset(options: ProjectOptions): Preset {
       "react-dom": dependencies["react-dom"],
       "class-variance-authority": dependencies["class-variance-authority"],
       cnfast: dependencies.cnfast,
+      "lucide-react": dependencies["lucide-react"],
       zod: dependencies.zod,
       tailwindcss: dependencies.tailwindcss,
       "tw-animate-css": dependencies["tw-animate-css"],

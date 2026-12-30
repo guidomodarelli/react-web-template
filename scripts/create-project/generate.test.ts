@@ -90,10 +90,11 @@ describe.each(FRAMEWORKS)("preset de interfaz de %s", (framework) => {
     })
     expect(
       dependencies,
-      "ERROR: falta el runtime de UI SDK o su peer en el manifiesto generado. POR QUÉ: `shadcn add button` usa @ui-sdk/react aunque el ítem no declara esa dependencia. CÓMO: heredá ambas versiones de package.json en scripts/create-project/base.ts.",
+      "ERROR: faltan dependencias de los componentes de interfaz en el manifiesto generado. POR QUÉ: shadcn puede copiar componentes que usan UI SDK y Lucide sin agregarlos. CÓMO: heredá ambas versiones de package.json en scripts/create-project/base.ts.",
     ).toMatchObject({
       "@ui-sdk/core": templateDependencies["@ui-sdk/core"],
       "@ui-sdk/react": templateDependencies["@ui-sdk/react"],
+      "lucide-react": templateDependencies["lucide-react"],
     })
   })
 })
