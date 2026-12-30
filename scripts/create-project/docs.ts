@@ -12,13 +12,13 @@ export function projectDocs(options: ProjectOptions) {
       : "Al desplegar, Vercel CLI te pide iniciar sesión y vincular el proyecto. Se crea una vista previa."
   const readme = `# ${options.name}
 
-${framework} · React Compiler · Tailwind CSS · ReUI · ${targetName(options)}
+${framework} · React Compiler · Tailwind CSS · ReUI (UI SDK de Vercel, Nova) · ${targetName(options)}
 
 ## Desarrollo
 
 Usá una versión de Node compatible con \`package.json\` y el Bun de \`.bun-version\`. Ejecutá \`bun install\`, guardá \`bun.lock\` en Git para CI y arrancá con \`bun dev\`.
 
-La portada está en \`src/components/home.tsx\` y las rutas en \`${routes}/\`. Para instalar un componente usá \`bun run shadcn add @reui/<nombre>\`. Los bloques Pro requieren \`REUI_LICENSE_KEY\` en \`.env.local\`.
+La portada está en \`src/components/home.tsx\` y las rutas en \`${routes}/\`. Para instalar un componente usá \`bun run shadcn add @reui/<nombre>\`. Los bloques Pro requieren el [registro autenticado](https://reui.io/docs/registry#paid-blocks-and-icons) y \`REUI_LICENSE_KEY\` en \`.env.local\`.
 Cambiale el título y la descripción al sitio antes de publicarlo. Revisá \`public/robots.txt\` y agregá un sitemap con las URLs públicas cuando definas el dominio.
 
 ## Validación y publicación
@@ -38,8 +38,8 @@ ${featureInstructions(options)}`
 - Si el pedido afecta una pantalla o interacción, aplicá también \`golfo-frontend:ui-simplification\`. Compará los pasos de la tarea habitual y evitá agregar controles o pantallas innecesarios. Conservá datos, accesibilidad, permisos y validaciones.
 - Cargá cada skill aplicable una vez por contexto. Si falta, avisá y seguí estos criterios con las herramientas disponibles.
 
-- Usá ${framework} con React y TypeScript. Las rutas van en \`${routes}/\`. Conservá React Compiler.
-- Usá componentes compartidos con ReUI, Tailwind y \`cnfast\`. Verificá los flujos en escritorio y móvil, con teclado y nombres accesibles.
+- Usá ${framework} con React y TypeScript. Las rutas van en \`${routes}/\`. Conservá React Compiler ${options.framework === "tanstack" ? "con Oxc nativo" : "con la integración de Next.js"}.
+- Usá componentes compartidos con ReUI (UI SDK de Vercel, Nova), Tailwind y \`cnfast\`. Verificá los flujos en escritorio y móvil, con teclado y nombres accesibles.
 - Mantené el dominio en \`src/domain\`, los casos de uso en \`src/application\`, los adaptadores en \`src/adapters\` y la composición de servidor en \`src/server\`. Validá datos externos con Zod y permisos en el servidor.
 - Agregá pruebas de comportamiento por cada cambio. Ejecutá \`bun run check\`, \`bun run lint\`, \`bun run test\` y \`bun run build\`. No publiques sin autorización.
 `,

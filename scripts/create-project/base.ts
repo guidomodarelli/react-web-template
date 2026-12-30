@@ -8,6 +8,7 @@ const SHARED_FILES = [
   ".github/actions/setup/action.yml",
   "CLAUDE.md",
   "eslint.config.js",
+  "knip.config.js",
   "scripts/lint/harness-rules.js",
   "scripts/lint/layer-boundaries.js",
   "src/components/ui/alert.tsx",
@@ -82,6 +83,8 @@ export function basePreset(options: ProjectOptions): Preset {
       shadcn: "shadcn",
     },
     dependencies: {
+      "@ui-sdk/core": dependencies["@ui-sdk/core"],
+      "@ui-sdk/react": dependencies["@ui-sdk/react"],
       react: dependencies.react,
       "react-dom": dependencies["react-dom"],
       "class-variance-authority": dependencies["class-variance-authority"],
@@ -98,8 +101,6 @@ export function basePreset(options: ProjectOptions): Preset {
       "@testing-library/react": devDependencies["@testing-library/react"],
       "@golfo/lint": devDependencies["@golfo/lint"],
       "@interfere/landmines": devDependencies["@interfere/landmines"],
-      "babel-plugin-react-compiler":
-        devDependencies["babel-plugin-react-compiler"],
       eslint: devDependencies.eslint,
       jsdom: devDependencies.jsdom,
       shadcn: devDependencies.shadcn,

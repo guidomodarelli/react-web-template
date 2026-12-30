@@ -61,10 +61,9 @@ ${integrations.manifest ? `      { rel: "manifest", href: "${integrations.manife
 function viteConfig({ target }: ProjectOptions) {
   const workers = target === "cloudflare"
   return `${workers ? 'import { cloudflare } from "@cloudflare/vite-plugin"' : 'import { nitro } from "nitro/vite"'}
-import babel from "@rolldown/plugin-babel"
 import tailwind from "@tailwindcss/vite"
 import { tanstackStart } from "@tanstack/react-start/plugin/vite"
-import react, { reactCompilerPreset } from "@vitejs/plugin-react"
+import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 
 export default defineConfig({
@@ -72,14 +71,18 @@ export default defineConfig({
   plugins: [
 ${workers ? '    cloudflare({ viteEnvironment: { name: "ssr" } }),\n' : ""}    tailwind(),
     tanstackStart(),
-${workers ? "" : "    nitro(),\n"}    react(),
-    babel({ presets: [reactCompilerPreset()] }),
+${workers ? "" : "    nitro(),\n"}    react({ compiler: { reportDiagnostics: true } }),
   ],
 })
 `
 }
 
-/** Usa el plugin de Workers o Nitro según el destino y genera las rutas antes del chequeo de tipos. */
+/**
+ * Activa React Compiler con Oxc y usa el plugin de Workers o Nitro según el destino.
+ *
+ * @param options - Opciones de la aplicación que se va a generar.
+ * @returns Archivos, dependencias y comandos del preset de TanStack Start.
+ */
 export function tanstackPreset(options: ProjectOptions): Preset {
   const workers = options.target === "cloudflare"
   return {
@@ -94,11 +97,10 @@ export function tanstackPreset(options: ProjectOptions): Preset {
       "@tanstack/react-start": "1.170.1",
     },
     devDependencies: {
-      "@babel/core": "8.1.7",
-      "@rolldown/plugin-babel": "0.3.2",
       "@tailwindcss/vite": dependencies.tailwindcss,
       "@tanstack/router-cli": "1.168.2",
       "@vitejs/plugin-react": "6.3.1",
+      "oxc-transform-react": "0.156.0",
       vite: "8.4.2",
       ...(workers
         ? { "@cloudflare/vite-plugin": "1.72.2" }

@@ -108,9 +108,9 @@ Para sumar una pantalla, agregá su entrada a `mainScreens` en el mismo cambio q
 
 ## Stack
 
-- Para proyectos nuevos usá `bun run init:app`. Conservá TanStack Start como opción predeterminada del asistente y de los flags, y Next.js 16.5 como alternativa. Al modificar el generador, probá ambos frameworks con Cloudflare y Vercel. La matriz `generated` de CI instala y prueba cada aplicación fuera del repositorio.
+- Para proyectos nuevos usá `bun run init:app`. Conservá TanStack Start como opción predeterminada del asistente y de los flags, y Next.js 16.5 como alternativa. Mantené activo el React Compiler nativo de Oxc para TanStack Start. Al modificar el generador, probá ambos frameworks con Cloudflare y Vercel. La matriz `generated` de CI instala y prueba cada aplicación fuera del repositorio.
 - En la demo de este repositorio usá Next.js 16.5 con App Router, React y TypeScript. Consultá la documentación de la versión instalada en `node_modules/next/dist/docs/` y revisá los avisos de seguridad de Next.js al actualizar. Mantené activo React Compiler en `next.config.ts`. Usá componentes de servidor por defecto y reservá `"use client"` para la parte interactiva.
-- Elegí ReUI por defecto para componentes y bloques. Instalá sus componentes mediante shadcn. Usá `cnfast` desde `@/lib/utils` para las clases, también al incorporar código generado.
+- Elegí ReUI con UI SDK de Vercel y el estilo Nova por defecto para componentes y bloques. Instalalos mediante shadcn con el registro `@reui`. Usá `cnfast` desde `@/lib/utils` para las clases, también al incorporar código generado.
 - Usá Zod para datos externos y Temporal para fechas. Evaluá `@js-temporal/polyfill` según el soporte requerido.
 - Elegí TanStack Table para tablas interactivas y TanStack Query para datos del servidor. Usá estado local de React primero y Zustand para estado de cliente compartido.
 - Cuando haya cuentas de usuario, seguí la [receta de Better Auth con Google](docs/better-auth.md) y configurá el cliente OAuth en Google Cloud. El modo de email y contraseña se activa únicamente para pruebas locales.

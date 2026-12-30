@@ -58,6 +58,8 @@ export function nextPreset(options: ProjectOptions): Preset {
     },
     devDependencies: {
       "@tailwindcss/postcss": devDependencies["@tailwindcss/postcss"],
+      "babel-plugin-react-compiler":
+        devDependencies["babel-plugin-react-compiler"],
       postcss: devDependencies.postcss,
     },
     scripts: {

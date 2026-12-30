@@ -28,6 +28,7 @@ function previewCommand(project: z.infer<typeof settings>) {
 export default defineConfig({
   testDir: "./tests/generated",
   testMatch: "**/*.browser.ts",
+  grepInvert: project?.APP_FRAMEWORK === "next" ? /@oxc/u : undefined,
   outputDir: ".data/test/generated",
   use: { baseURL },
   webServer: project && {

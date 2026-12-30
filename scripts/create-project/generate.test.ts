@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { z } from "zod"
 import {
+  dependencies as templateDependencies,
   devDependencies as templateTools,
   scripts as templateScripts,
 } from "../../package.json"
@@ -39,10 +40,13 @@ afterEach(async () => {
   await rm(temporaryDirectory, { recursive: true })
 })
 
-async function generatedManifest(input: ProjectOptions) {
-  const directory = await createProject(input)
+async function readManifest(directory: string) {
   const content = await readFile(join(directory, "package.json"), "utf8")
   return manifest.parse(JSON.parse(content))
+}
+
+async function generatedManifest(input: ProjectOptions) {
+  return readManifest(await createProject(input))
 }
 
 async function packages(input: ProjectOptions) {
@@ -65,6 +69,78 @@ describe.each(FRAMEWORKS)("instrucciones para agentes de %s", (framework) => {
       expect(instructions, diagnostic).toContain("sobreingeniería")
       const claude = await readFile(join(directory, "CLAUDE.md"), "utf8")
       expect(claude.trim(), diagnostic).toBe("@AGENTS.md")
+    },
+  )
+})
+
+describe.each(FRAMEWORKS)("preset de interfaz de %s", (framework) => {
+  it.each(TARGETS)("usa UI SDK de Vercel con Nova en %s", async (target) => {
+    const directory = await createProject({ ...options, framework, target })
+    const config = await readFile(join(directory, "components.json"), "utf8")
+    const { dependencies } = await readManifest(directory)
+    expect(
+      JSON.parse(config),
+      "ERROR: components.json no selecciona el preset de interfaz esperado. POR QUÉ: el registro ReUI elige la implementación a partir del estilo. CÓMO: configurá ui-sdk-nova en el components.json de la plantilla y revisá scripts/create-project/base.ts.",
+    ).toMatchObject({
+      style: "ui-sdk-nova",
+      rsc: framework === "next",
+      registries: {
+        "@reui": "https://reui.io/r/{style}/{name}.json",
+      },
+    })
+    expect(
+      dependencies,
+      "ERROR: falta el runtime de UI SDK o su peer en el manifiesto generado. POR QUÉ: `shadcn add button` usa @ui-sdk/react aunque el ítem no declara esa dependencia. CÓMO: heredá ambas versiones de package.json en scripts/create-project/base.ts.",
+    ).toMatchObject({
+      "@ui-sdk/core": templateDependencies["@ui-sdk/core"],
+      "@ui-sdk/react": templateDependencies["@ui-sdk/react"],
+    })
+  })
+})
+
+describe("React Compiler según el framework", () => {
+  it.each(TARGETS)(
+    "activa Oxc nativo en TanStack Start para %s",
+    async (target) => {
+      const directory = await createProject({
+        ...options,
+        framework: "tanstack",
+        target,
+      })
+      const { devDependencies } = await readManifest(directory)
+      const diagnostic =
+        "ERROR: TanStack Start no usa React Compiler nativo. POR QUÉ: Vite necesita oxc-transform-react para compilar React sin Babel. CÓMO: revisá el preset scripts/create-project/frameworks/tanstack.ts."
+      expect(devDependencies, diagnostic).toHaveProperty("oxc-transform-react")
+      expect(devDependencies, diagnostic).not.toHaveProperty(
+        "babel-plugin-react-compiler",
+      )
+      expect(devDependencies, diagnostic).not.toHaveProperty(
+        "@rolldown/plugin-babel",
+      )
+    },
+  )
+
+  it.each(TARGETS)(
+    "activa la integración de Next.js para %s",
+    async (target) => {
+      const directory = await createProject({
+        ...options,
+        framework: "next",
+        target,
+      })
+      const { devDependencies } = await readManifest(directory)
+      const { default: config } = await import(
+        join(directory, "next.config.ts")
+      )
+      const diagnostic =
+        "ERROR: Next.js no usa su integración de React Compiler. POR QUÉ: Next necesita babel-plugin-react-compiler al activar reactCompiler. CÓMO: revisá el preset scripts/create-project/frameworks/next.ts."
+      expect(devDependencies, diagnostic).toHaveProperty(
+        "babel-plugin-react-compiler",
+      )
+      expect(devDependencies, diagnostic).not.toHaveProperty(
+        "oxc-transform-react",
+      )
+      expect(config, diagnostic).toHaveProperty("reactCompiler", true)
     },
   )
 })
