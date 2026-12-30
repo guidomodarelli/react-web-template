@@ -197,13 +197,14 @@ const PROVIDER_PACKAGES = [
   "@opennextjs/*",
 ]
 const FRAMEWORK_PACKAGES = ["next", "@tanstack/*", "react", "react-dom"]
-const SHARED_UI_DIRECTORY = "src/components/ui"
+const SHARED_UI_DIRECTORIES = ["src/components/ui", "src/components/reui"]
 const UI_PRIMITIVE_PACKAGES = [
   "radix-ui",
   "@radix-ui/*",
   "@base-ui/react",
   "@base-ui-components/react",
   "@headlessui/react",
+  "@ui-sdk/*",
 ]
 const UI_BOUNDARY_ID = "ui-primitives-outside-shared-components"
 const OUTER_LAYERS = ["adapters", "server", "app", "routes", "components"]
@@ -215,13 +216,13 @@ const layerBoundaries = createLayerBoundaries(LAYER_BOUNDARIES_PLUGIN, [
   {
     id: UI_BOUNDARY_ID,
     layer: "src",
-    allowedDirectories: [SHARED_UI_DIRECTORY],
+    allowedDirectories: SHARED_UI_DIRECTORIES,
     allowTypeImports: false,
     targets: packages(UI_PRIMITIVE_PACKAGES),
     message: agentMessage(UI_BOUNDARY_ID, {
       what: "se importa {{source}} fuera de los componentes de interfaz compartidos.",
       why: "las páginas y los flujos deben compartir estilos, comportamiento y accesibilidad sin adaptar la primitiva por separado.",
-      fix: "usá un componente de src/components/ui o incorporá ahí el componente con la primitiva.",
+      fix: "usá un componente compartido de src/components/ui o src/components/reui.",
     }),
   },
   {
@@ -275,9 +276,17 @@ export const HARNESS_RULE_SAMPLES = [
     id: "ui-primitives-shared-wrapper",
     rule: `${LAYER_BOUNDARIES_PLUGIN}/${UI_BOUNDARY_ID}`,
     file: "src/app/shared-dialog.tsx",
-    compliantFile: `${SHARED_UI_DIRECTORY}/shared-dialog.tsx`,
+    compliantFile: "src/components/ui/shared-dialog.tsx",
     violating: 'export { Root as Dialog } from "@radix-ui/react-dialog"\n',
     compliant: 'export { Root as Dialog } from "@radix-ui/react-dialog"\n',
+  },
+  {
+    id: "ui-sdk-shared-reui-component",
+    rule: `${LAYER_BOUNDARIES_PLUGIN}/${UI_BOUNDARY_ID}`,
+    file: "src/app/badge.tsx",
+    compliantFile: "src/components/reui/badge.tsx",
+    violating: 'import { renderElement } from "@ui-sdk/react/primitive"\n',
+    compliant: 'import { renderElement } from "@ui-sdk/react/primitive"\n',
   },
   ...REVIEW_FINDING_RULES.map(({ id, sample }) => ({
     id,

@@ -1,6 +1,6 @@
 # React Web Template
 
-Creá una aplicación independiente con **TanStack Start** (predeterminado) o **Next.js 16.5**. El asistente te deja elegir entre Cloudflare Workers y Vercel. Ambos frameworks incluyen TypeScript, React Compiler, Tailwind, ReUI, pruebas de componentes, controles de arquitectura y CI.
+Creá una aplicación independiente con **TanStack Start** (predeterminado) o **Next.js 16.5**. El asistente te deja elegir entre Cloudflare Workers y Vercel. Ambos frameworks incluyen TypeScript, React Compiler (Oxc nativo en TanStack Start y la integración de Next.js en App Router), Tailwind, ReUI sobre UI SDK de Vercel, pruebas de componentes, controles de arquitectura y CI.
 
 ## Crear un proyecto
 
@@ -88,7 +88,7 @@ Guardá los datos locales de desarrollo en `.data/dev` y los temporales en `.dat
 
 `bun run lint:all` corre `golfo-lint all`, de [@golfo/lint](https://github.com/guidomodarelli/golfo-lint): el lint con el preset (`bun lint --type-aware`), código duplicado (jscpd), archivos, exports y dependencias sin uso (knip), ciclos y límites entre capas (dependency-cruiser), estilos (Stylelint), React (react-doctor), workflows de GitHub Actions (actionlint y zizmor) y secretos (gitleaks). Falla si alguno falla. Se llama `lint:all` y no `lint` porque Bun ejecuta un script `lint` del proyecto en lugar de su propio `bun lint`. Para correr uno solo: `bunx golfo-lint <análisis>` (por ejemplo `unused` o `workflows`).
 
-knip usa la configuración compartida de @golfo/lint, sin `knip.config.js`: ya acepta el módulo `cloudflare:workers`, los subcomandos de Bun, las partes de los componentes de ReUI y los scripts que lanzan las pruebas. `.dependency-cruiser.js` solo le pasa el `tsconfig.json`; los artefactos de Next.js y OpenNext se generan en `.next/` y `.open-next/`. Las actions de los workflows van fijadas por SHA.
+knip extiende la configuración compartida de @golfo/lint desde `knip.config.js`. El runtime de UI SDK y Lucide se instalan de antemano para los componentes agregados con shadcn. La configuración compartida ya acepta el módulo `cloudflare:workers`, los subcomandos de Bun, las partes de los componentes de ReUI y los scripts que lanzan las pruebas. `.dependency-cruiser.js` solo le pasa el `tsconfig.json`; los artefactos de Next.js y OpenNext se generan en `.next/` y `.open-next/`. Las actions de los workflows van fijadas por SHA.
 
 ## Pruebas
 
@@ -121,7 +121,7 @@ Para probar migraciones en una rama de Neon, completá `NEON_API_KEY` y `NEON_PR
 
 ## ReUI y bloques Pro
 
-`components.json` configura el registro `@reui` con Base Nova. Para instalar bloques Pro, copiá `.env.example` a `.env.local` y completá `REUI_LICENSE_KEY` con la clave de tu cuenta. Ejecutá `bun run shadcn add @reui/<bloque>`. El registro admite componentes gratuitos con la misma configuración. Si el CLI genera imports de `cn`, reemplazalos por `cnfast` de `@/lib/utils`. La clave se usa al instalar bloques y queda fuera de Git y del build. [Registro de ReUI](https://reui.io/docs/registry)
+`components.json` configura el registro `@reui` con UI SDK de Vercel y el estilo Nova. Instalá componentes gratuitos con `bun run shadcn add @reui/<componente>`. Para bloques Pro, completá `REUI_LICENSE_KEY` en `.env.local` y configurá `@reui` con el objeto autenticado que indica la guía del registro. Los componentes de `@reui` se instalan en `src/components/reui`. Usá sus componentes compartidos desde las pantallas. Si el CLI genera imports de `cn`, reemplazalos por `cnfast` de `@/lib/utils`. La clave se usa al instalar bloques y queda fuera de Git y del build. [Registro de ReUI](https://reui.io/docs/registry)
 
 ## Skills
 

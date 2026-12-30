@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
-import { basename } from "node:path"
+import { readdir, readFile } from "node:fs/promises"
+import { basename, join } from "node:path"
 
 test.beforeAll(() => {
   if (!process.env.APP_DIRECTORY)
@@ -41,4 +42,30 @@ test("la API de autenticación se mantiene cerrada sin credenciales", async ({
     response.status(),
     "ERROR: la ruta de autenticación sin configurar no devuelve 503. POR QUÉ: el proyecto nuevo debe arrancar sin credenciales. CÓMO: revisá scripts/create-project/features/auth.ts.tpl.",
   ).toBe(503)
+})
+
+test("Oxc optimiza el componente de la portada @oxc", async () => {
+  const directory = process.env.APP_DIRECTORY ?? ""
+  const assets = join(
+    directory,
+    process.env.APP_TARGET === "cloudflare"
+      ? "dist/client/assets"
+      : ".output/public/assets",
+  )
+  const files = await readdir(assets)
+  const chunks = await Promise.all(
+    files
+      .filter((file) => file.endsWith(".js"))
+      .map((file) => readFile(join(assets, file), "utf8")),
+  )
+  const pageTitle = basename(directory)
+  expect(
+    chunks.some(
+      (chunk) =>
+        chunk.includes(pageTitle) &&
+        chunk.includes("wrap-anywhere") &&
+        chunk.includes("react.memo_cache_sentinel"),
+    ),
+    "ERROR: la portada generada no incluye la caché de React Compiler. POR QUÉ: tener el paquete instalado no activa la optimización. CÓMO: activá compiler en el plugin de React de scripts/create-project/frameworks/tanstack.ts y repetí el build.",
+  ).toBe(true)
 })

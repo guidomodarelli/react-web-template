@@ -64,7 +64,7 @@ export function showPlan(options: ProjectOptions) {
     ["Carpeta", projectPath(options)],
     ["Framework", FRAMEWORK_NAMES[options.framework]],
     ["Destino", TARGET_NAMES[options.target]],
-    ["Base", "React Compiler, Tailwind CSS y ReUI"],
+    ["Base", "React Compiler, Tailwind CSS y ReUI con UI SDK de Vercel"],
     ["Opcionales", modules.join(", ") || "Ninguno"],
   ]
   for (const [label, value] of entries)
